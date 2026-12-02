@@ -21,9 +21,15 @@ This file is the plan for the whole product. It covers the decisions, the people
 | Ordering | Guests order from their own phones by table QR and session code. No staff approval step. Admins can also enter orders at the counter |
 | Waiters | Waiters do not take orders. They carry ready food to tables, tick it delivered and answer guest requests |
 | Kitchen | A kitchen administrator runs the kitchen screen |
-| Guests | Web only, from the table QR or the restaurant's link. No guest mobile app |
+| Guests | Anyone who scans a table QR. Web only, no account and no onboarding |
+| Users | Diners who sign in by email code, in the mobile app's user view or on guest web. One account for both. Loyalty, offers, bookings, pre-orders, order-ahead, bills and preferences need a user account |
+| One restaurant | User accounts belong to Puzzles. There is no restaurant picker and no joining step. The schema stays multi-tenant so a second restaurant becomes a new tenant later |
+| One sign-in | Staff and users sign in through the same email code screen. The API checks the email. An email with staff roles opens that person's staff view. Any other email opens the user view |
+| Campaigns | The master admin and admins create and send them, to users who opted in only |
+| Bookings | No deposit. Diners pay at the table, as they do today |
+| Wallet | The user view shows a wallet button at the top right of the header, marked "coming soon". Nothing can be added and no balance exists |
 | Payments | Cash, card and QR, recorded by an admin. The QR provider is PhonePe as named, left empty during testing |
-| Messages | Email only, for codes, invites, reminders, summaries and guest notices |
+| Messages | Email for codes, invites, reminders, summaries, guest notices and campaigns. Push for staff and users. No SMS |
 | Attribution | Guest pages show "Powered by Octate Studio" |
 | Plans and pricing | Placeholder tiers, listed under [Plans and pricing](#plans-and-pricing) |
 | Design | The Mise design system artifact is the source for every screen |
@@ -40,6 +46,8 @@ This file is the plan for the whole product. It covers the decisions, the people
 - **Languages.** English only, no local calendar.
 - **Admin.** The desktop app and the web dashboard are full administration, not separate host, cashier and inventory modes. The spec's owner app becomes the admin view of the mobile app.
 - **Accounts.** Payables, receivables, expenses and daily clearance are new. The spec does not have them.
+- **Users.** The spec's single guest becomes two kinds of diner. Guests order at the table with no account. Users sign in and get loyalty, offers, bookings, order-ahead, stored bills and saved preferences. Users have a view in the mobile app, which the spec ruled out.
+- **Wallet.** The spec rules out a stored-value wallet. The user view shows one as "coming soon". It goes live only after Phase 10 and a decision on holding customer money.
 
 ## Product shape
 
@@ -50,7 +58,9 @@ The product is three apps that share one database and one API.
    - The desktop app (Tauri) on the counter PC, which adds thermal printing and the cash drawer.
    - The admin view of the mobile app (React Native) on the admin's phone.
 2. **Staff** is the mobile app's kitchen view and waiter view. Each view shows only that job.
-3. **Guests** use web pages (Next.js) from the table QR or the restaurant's link.
+3. **Diners** use two surfaces:
+   - Guest web (Next.js), from the table QR or the restaurant's link. Guests order here with no account. Users can sign in here too.
+   - The user view of the mobile app, for signed-in users only.
 
 A person with several roles sees a role switcher in the mobile app. A person who is both a kitchen admin and an admin switches between the kitchen view and the admin view. The web dashboard and the desktop app only open for people who hold the admin or master admin role.
 
@@ -64,13 +74,14 @@ A person with several roles sees a role switcher in the mobile app. A person who
 | Admin | Managers and counter staff | Web dashboard, desktop app, mobile admin view |
 | Kitchen admin | Runs the kitchen | Mobile app kitchen view, on a phone or a kitchen tablet |
 | Waiter | Runs food to tables | Mobile app waiter view |
-| Guest | Diners | Guest web pages |
+| Guest | Diners at a table with no account | Guest web pages |
+| User | Diners who signed in by email | Mobile app user view, guest web |
 | Platform admin | The Octate Studio team | Platform console, in a late phase |
 
 - One person can hold several roles. A waiter can also be a kitchen admin, and a kitchen admin can also be the master admin.
 - The master admin alone assigns and removes roles.
 - Roles belong to a person at an outlet. A person can be an admin at one outlet and a waiter at another.
-- Guests are a separate kind of account from staff. A staff email used as a guest is a second, unrelated guest account **(our call)**.
+- Users are a separate kind of account from staff. An email with staff roles opens only staff views. A staff member who wants to eat as a user signs in with a personal email that has no staff roles **(our call)**.
 
 ### Master admin
 
@@ -131,14 +142,30 @@ A person with several roles sees a role switcher in the mobile app. A person who
 
 ### Guest
 
-- **Sees** the menu, their table's items and status, their table's running bill, their own loyalty, vouchers, bookings and history.
+- **Sees** the menu, their table's items and status, their table's running bill, and the receipt page after paying.
 - **Does** these things:
   - Join a table with the session code and order.
   - Send requests for a waiter, water or the bill.
   - Leave feedback.
-  - Sign in by email code for loyalty, history and bookings.
-  - Book a table, join the waitlist and pre-order, once those phases ship.
-- **Never** orders at a table without an open session, or sees another guest's data.
+  - Save the receipt as an image.
+  - Sign in by email code from the receipt page to collect points for that bill, which makes them a user.
+- **Never** goes through onboarding, earns or redeems points, books, pre-orders, gets campaigns, orders at a table without an open session, or sees another guest's data.
+
+### User
+
+- **Sees** the menu with their allergy warnings and diet filter, their loyalty card, tier, points history and rewards, their offers, every bill linked to them, their bookings, waitlist place, pre-orders and order-ahead orders, and their profile and preferences.
+- **Does** these things:
+  - Everything a guest does.
+  - Onboard once in the app, as in [User onboarding](#user-onboarding).
+  - Earn points on paid bills linked to them and redeem rewards, vouchers and campaign offers at billing.
+  - Order ahead for pickup now or at a time slot, and pre-order for a booking.
+  - Book a table and join the waitlist.
+  - Save favourites, customisations and a usual order, and reorder from history.
+  - Send gift vouchers and referrals by email.
+  - Rate each order and each dish.
+  - Turn email offers on or off, and set push notifications for orders, bookings and offers.
+  - Export their data and delete their account.
+- **Never** sees another diner's data, applies a reward to a bill that isn't theirs, or adds money to the wallet while it is "coming soon".
 
 ### Platform admin
 
@@ -180,6 +207,19 @@ The master admin sets each "Limit" value in settings. A person with several role
 | Payables, receivables, expenses, clearance | Yes | Yes | No | No | No |
 | Guest profiles and contact details | Yes | Yes | No | No | Own only |
 | Tables, floor plan and QR codes | Yes | Yes | No | No | No |
+| Create and send campaigns | Yes | Yes | No | No | No |
+| Rewards, tiers, challenges and earn rules | Yes | No | No | No | No |
+
+A user has every guest permission plus the rows below. No staff role holds these, because they act on the diner's own account.
+
+| Capability | User |
+|---|---|
+| Earn and redeem points, rewards and offers | Own bills only |
+| Order ahead and pre-order | Yes, paid at the counter or the table |
+| Book a table, join the waitlist | Yes, no deposit |
+| See stored bills | Own bills only |
+| Edit profile, preferences, consent and notifications | Own only |
+| Export and delete their account | Own only |
 
 ## Boundaries
 
@@ -197,7 +237,9 @@ The master admin sets each "Limit" value in settings. A person with several role
 - Bill totals come from one function, `computeBill` in `packages/domain`. The API calculates every stored total. Apps use the same function only to preview.
 - A paid bill never changes. A correction is a credit note that points at the original, plus a new bill when needed.
 - Bill numbers run in sequence per outlet with no gaps and no reuse.
-- The platform never holds a guest's money. It has no wallet and no stored balance.
+- The platform never holds a diner's money. The wallet in the user view is a "coming soon" sheet with no balance behind it.
+- Bookings take no deposit. Order-ahead and pre-orders are paid at the counter or the table until Phase 10.
+- Points post when a bill linked to a user is paid. A credit note against that bill reverses its points.
 
 ### Records that never change
 
@@ -221,7 +263,8 @@ Sensitive actions are these:
 | Neon Realtime | Open live query subscriptions only. No state that matters |
 | Staff and admin devices | The sign-in session, a cached copy of the menu and settings, and unsent order drafts |
 | Desktop app | Printer and cash drawer settings for that PC, kept locally |
-| Guest browser | A random browser key that ties the phone to its table session, the cart, and a guest session after email sign-in |
+| Guest browser | A random browser key that ties the phone to its table session, the cart, and a user session after email sign-in |
+| Mobile user view | The user's sign-in session, a cached menu, and a cached copy of their bills. The API holds every bill, so a new phone shows the full history |
 | Neon Auth | Sign-in identities, email codes and sign-in sessions |
 | Neon Object Storage | Menu photos, logos and supplier bill scans, in the `uploads` bucket. Postgres stores only each file's key |
 | Email provider | Outgoing mail only |
@@ -241,7 +284,9 @@ Sensitive actions are these:
 | Cash shifts and clearance | Admins | Admins, master admin |
 | Approval requests | Admins | Master admin, the requester |
 | Events | The API on every command | Master admin in the audit log, reports |
-| Guests, loyalty, vouchers, feedback | Guests, admins, master admin for bonuses | Admin surfaces, the guest themself |
+| Guests, loyalty, vouchers, feedback | Guests, users, admins, master admin for bonuses | Admin surfaces, the user themself |
+| User profile, preferences, allergies, consent | The user | The user, admin surfaces. Allergies alone reach kitchen tickets and the waiter view, with no name |
+| Campaigns and offers | Master admin, admins | Admin surfaces, the users they target |
 | Stock, purchases, suppliers | Admins, kitchen admin for waste, the API on each sale | Admin surfaces |
 | Payables, receivables, expenses | Admins | Admin surfaces |
 
@@ -269,6 +314,7 @@ A live query is a read-only `SELECT` that the API writes and seals with `NEON_RE
 | Waiter view | Dishes ready to deliver, guest requests, table states |
 | Guest table web | Their table's items, their bill, availability, request acknowledgements |
 | Guest web | Their booking, waitlist position and pre-order status |
+| Mobile user view | Their points, order-ahead and pre-order status, bookings, waitlist position, new bills and new offers |
 
 ### Printing
 
@@ -297,6 +343,7 @@ The API sends every email through one provider. The emails are:
 - Receivable reminders and statements to credit customers.
 - Purchase orders to suppliers.
 - Guest booking, waitlist, pre-order and reward notices.
+- Campaigns, sent only to users who turned on email offers. Every campaign email has an unsubscribe link. Codes, reminders and receipts are transactional and send without that opt-in.
 
 ### Push notifications
 
@@ -305,6 +352,7 @@ The mobile app gets push notifications through Expo when it is closed:
 - Kitchen view: new tickets and cancellations.
 - Waiter view: dishes ready and guest requests.
 - Admin view: approvals, cash differences and stock alerts.
+- User view: order ready for pickup, table ready from the waitlist, booking reminders, points earned and offers. The user view asks for push permission at first launch.
 
 ## State machines and who moves them
 
@@ -359,7 +407,7 @@ Merging tables, splitting a table, moving a party and moving a bill are admin ac
 
 ### Booking, waitlist and pre-order
 
-These keep the spec's machines (§7.4 to §7.6). Guests create them on guest web. Admins confirm, seat, cancel and mark no-shows. The kitchen admin bumps pre-orders to ready.
+These keep the spec's machines (§7.4 to §7.6), with no deposit states. Users create them on guest web or in the user view. Admins confirm, seat, cancel and mark no-shows. The kitchen admin bumps pre-orders and order-ahead orders to ready.
 
 ### Invite and access
 
@@ -531,18 +579,65 @@ These keep the spec's machines (§7.4 to §7.6). Guests create them on guest web
 3. An admin emails a statement or a reminder to the customer.
 4. An admin records collections in full or in part.
 
-### Loyalty and guests
+### Sign in
 
-1. A guest signs in on guest web with an email code.
-2. Paid bills linked to the guest earn points by the restaurant's rules.
-3. The guest sees progress toward the next reward.
-4. The master admin can give bonus points with a reason.
-5. An admin redeems rewards and vouchers at billing.
-6. Ratings below the threshold alert the master admin.
+1. Anyone opens the mobile app and enters their email, then the emailed code.
+2. If the email holds staff roles, the app opens that person's staff view: kitchen, waiter or admin, with the role switcher when they hold several.
+3. If the email holds no staff roles, the app opens the user view. A first sign-in starts user onboarding.
+4. Guest web offers the same sign-in. It never opens staff screens.
 
-### Bookings, waitlist and pre-orders
+### User onboarding
 
-These follow the spec flows (§8.11 to §8.13), with email in place of SMS and admins in place of hosts.
+Guests never see onboarding. Every step after step 3 has a skip, and every answer can change later in settings.
+
+1. On first launch the app shows one welcome screen and asks for push permission.
+2. The user enters their email and the emailed code.
+3. The user enters their name and a username. Birthday is optional and unlocks the birthday reward.
+4. The user picks how they eat: veg, non-veg, eggetarian, vegan, Jain, halal, or no onion and garlic.
+5. The user picks allergies: peanuts, tree nuts, dairy, gluten, egg, soy, sesame, shellfish, fish, plus free text. The screen says that warnings depend on the menu data the restaurant enters.
+6. The user picks what they like: dish categories from the live menu, a spice level and favourite drinks.
+7. The user picks ingredients they avoid, beyond allergies.
+8. The user sets how they dine: usual party size, seating preference and occasions such as an anniversary.
+9. The user turns email offers on or off. The toggle starts off.
+10. The app adds the welcome points and opens the loyalty card.
+
+### Preferences at work
+
+1. The menu warns on every dish that contains one of the user's allergens. Adding that dish to the cart needs a second tap.
+2. The menu applies the user's diet filter by default and puts liked categories first.
+3. Each item a user orders carries an allergy line on the kitchen ticket, such as "Allergy: peanuts", with no name.
+4. The waiter view and the admin floor show an allergy tag on that table.
+5. Bookings bring the seating preference and occasion into the booking calendar.
+
+### Loyalty
+
+1. A bill links to a user in one of three ways: they ordered at the table while signed in, staff scanned the member QR in their app, or staff looked them up by email.
+2. A guest can also sign in from the receipt page on guest web, which links that bill to their account.
+3. Paid bills linked to a user earn points at their tier's rate. Double-points days and challenges add more.
+4. The user sees their tier, progress to the next reward and a points history with a reason on every line.
+5. The master admin sets rewards, tiers, challenges and earn rules, and can give bonus points with a reason.
+6. An admin redeems rewards, vouchers and campaign offers at billing, within the discount limits.
+7. A referral gives points to both users after the new user's first paid bill.
+8. Ratings below the threshold alert the master admin.
+
+### Bills for diners
+
+1. Every paid bill linked to a user appears in the user view, newest first, with lines, modifiers, service charge, tax, payment method, bill number and any credit note against it.
+2. The user can share a bill or save it to their photos as an image.
+3. After paying, a guest on guest web sees a receipt page in the Daylight theme with a **Save image** button. The page stays at an unguessable link for 30 days **(our call)**.
+4. Diners never print. Printing stays on admin surfaces.
+
+### Campaigns
+
+1. The master admin or an admin picks an audience, such as visited in the last 30 days, lapsed for 60 days, birthday this month, a tier, a diet or liked categories.
+2. They attach an offer, which is a voucher with an expiry.
+3. The API sends it to opted-in users in that audience, by email and to the offers inbox, with push for users who allowed offers.
+4. Nobody gets more than one campaign a week **(our call)**.
+5. Redemption runs through billing like any voucher.
+
+### Bookings, waitlist, pre-orders and order-ahead
+
+These follow the spec flows (§8.11 to §8.13), with email and push in place of SMS, admins in place of hosts, and no deposits. Order-ahead is a takeaway order with a pickup time, paid at the counter. An admin can set a cap on unpaid order-ahead value per user **(our call)**.
 
 ### End of day
 
@@ -579,8 +674,8 @@ apps/
   api/        Hono on Vercel functions: commands, queries, live query sealing, email, cron jobs
   admin/      Next.js admin dashboard, static export, used by web and desktop
   desktop/    Tauri shell around apps/admin, plus Rust for printers and the drawer
-  guest/      Next.js guest pages: table ordering, restaurant page, loyalty, bookings
-  mobile/     Expo app with admin, kitchen and waiter views
+  guest/      Next.js guest pages: table ordering, receipt page, restaurant page, user sign-in, loyalty, bookings
+  mobile/     Expo app with admin, kitchen, waiter and user views
   platform/   Next.js platform console (late phase)
 packages/
   domain/     State machines, money, bill totals, permissions, Zod schemas, ids
@@ -628,6 +723,7 @@ The desktop app is not a second admin codebase. It runs the same admin build as 
 |---|---|
 | Guest web | Full: stickers, drawings, sentence filters, fly-to-cart, patterns |
 | Loyalty and rewards on guest web | Full, Daylight theme |
+| Mobile user view | Full. Daylight theme for loyalty, rewards, bills and the receipt page |
 | Admin dashboards and the end-of-day summary | High: count-ups, sparklines, alert tags |
 | Admin work screens such as orders, billing, stock and accounts | Medium: state colours only, no tilt, no decorative motion |
 | Waiter view | Low: large targets, status colours, no stickers |
@@ -665,7 +761,7 @@ The web dashboard comes first, then guest ordering and the staff views to comple
 | 6 | Stock and purchasing on all three admin surfaces |
 | 7 | Accounts: payables, receivables, expenses, clearance on all three admin surfaces |
 | 8 | Reports and the end-of-day summary on all three admin surfaces |
-| 9 | Guests: loyalty, vouchers, feedback, bookings, waitlist, pre-orders |
+| 9 | Users: the mobile user view, onboarding, preferences, loyalty, stored bills, offers, campaigns, bookings, waitlist, pre-orders, order-ahead |
 | 10 | Payment provider integration |
 | 11 | Platform console, subscriptions and onboarding new restaurants |
 
@@ -807,6 +903,7 @@ Control
 - [ ] Requests for a waiter, water and the bill
 - [ ] Running bill with line origins
 - [ ] Feedback after payment
+- [ ] Receipt page in the Daylight theme with **Save image**, at an unguessable link for 30 days
 - [ ] "Powered by Octate Studio" footer
 - [ ] Fast first load on low-end Android phones
 
@@ -905,22 +1002,56 @@ Each item ships on the web dashboard, the desktop app and the mobile admin view.
 - [ ] End-of-day summary email to the master admin
 - [ ] CSV export of every report
 
-### Phase 9: guests
+### Phase 9: users
 
-- [ ] Guest sign-in by email code on guest web
-- [ ] Guest profiles with visits, preferences and marketing consent
-- [ ] Loyalty points by the restaurant's rules
-- [ ] Rewards with milestones, expiry and reset periods
-- [ ] Bonus points from the master admin
-- [ ] Redemption at billing
-- [ ] Vouchers and gift cards
-- [ ] Order history and reorder
-- [ ] Low-rating alerts to the master admin
-- [ ] Restaurant page with menu, hours, location and photos
-- [ ] Bookings with slots, capacity, optional deposit and email reminders
-- [ ] Booking calendar on admin surfaces
-- [ ] Waitlist with live position and email notice when the table is ready
-- [ ] Pre-orders with time slots and fire time
+Sign-in and profile
+
+- [x] One sign-in screen in the mobile app that routes staff emails to staff views and every other email to the user view
+- [x] User sign-in by email code on guest web
+- [x] Push permission at first launch of the user view
+- [x] Onboarding: name, username, birthday, diet, allergies, likes, ingredients to avoid, party size, seating, occasions, email offers
+- [x] Profile and preference editing, notification settings, data export and account deletion
+- [x] Allergens field on menu items, on all three admin surfaces
+
+Menu and ordering
+
+- [x] Allergy warnings, default diet filter and liked categories first on the menu
+- [x] Allergy line on kitchen tickets and an allergy tag in the waiter view and on the admin floor
+- [x] Scan a table from the app, with orders linked to the account
+- [x] Order-ahead for pickup now or at a time slot, paid at the counter, with a cap on unpaid value
+- [x] Favourites, saved customisations, a usual order and one-tap reorder
+- [x] Live order status with a push when pickup is ready
+
+Loyalty
+
+- [x] Loyalty card with tier, progress track and points history
+- [x] Member QR for staff to scan at the counter, and lookup by email
+- [x] Points on paid bills linked to the user, reversed by credit notes
+- [x] Tiers, rewards catalog, birthday reward, challenges, streaks and double-points days, set by the master admin
+- [x] Member-only dishes
+- [x] Referrals with points for both users
+- [x] Bonus points from the master admin
+- [x] Redemption of rewards, vouchers and offers at billing
+- [x] Collect points from the guest web receipt page by signing in
+
+Bills, offers and gifting
+
+- [x] Every linked bill stored in the user view, with share and save as image
+- [x] Offers inbox
+- [x] Campaigns on admin surfaces for the master admin and admins: audience, voucher offer, email and push, weekly cap, unsubscribe
+- [x] Gift vouchers sent by email
+- [x] Wallet button at the top right of the user view header, opening a "coming soon" sheet
+
+Visiting and feedback
+
+- [x] Restaurant info with menu, hours, location, directions, photos and a call button
+- [x] Bookings with slots, capacity, seating preference, occasions, reminders and cancellation, no deposit
+- [x] Booking calendar on admin surfaces
+- [x] Waitlist with live position and an email and push notice when the table is ready
+- [x] Pre-orders with time slots and fire time
+- [x] Events and special nights with booking
+- [x] Rating per order and per dish
+- [x] Low-rating alerts to the master admin
 
 ### Phase 10: payments
 
@@ -957,7 +1088,9 @@ These are out of scope until someone decides otherwise.
 - Phone numbers, SMS and WhatsApp
 - Languages other than English, and the Nepali calendar
 - Staff approval of guest QR orders
-- A guest mobile app
+- A live wallet or any stored balance. The user view shows the button as "coming soon"
+- Booking deposits and paying in the app before pickup, until Phase 10
+- User accounts across more than one restaurant
 - PINs for quick switching on shared devices
 
 ## Can be added later
@@ -983,7 +1116,6 @@ These ideas are outside the plan. Each one needs a check against `spec.md` §15 
 - [ ] Barcode scanning for stock counts and receiving
 - [ ] Batch and expiry tracking
 - [ ] Stock transfers between outlets and a central kitchen
-- [ ] Birthday offers for guests who consented
 - [ ] Ask happy guests for a public review
 - [ ] Questions about sales answered from the restaurant's own data by Claude
 - [ ] Export to accounting software such as Tally

@@ -50,7 +50,7 @@ export default function Guests() {
           <Stat label="Regulars" value={regulars} icon={<Repeat />} foot={<span>More than 15 visits</span>} />
         </div>
         <div className="a-span-3">
-          <Stat label="Average rating" value={avg.toFixed(1)} icon={<Star />} foot={<span>From {s.feedback.length} reviews</span>} />
+          <Stat label="Average rating" value={avg.toFixed(1)} icon={<Star />} foot={<span>From {s.feedback.length} {s.feedback.length === 1 ? 'review' : 'reviews'}</span>} />
         </div>
         <div className="a-span-3">
           <Stat label="Low ratings to answer" value={<span className={low.length ? 'a-danger' : ''}>{low.length}</span>} icon={<MessageSquareWarning />} foot={<span>{s.settings.lowRatingThreshold} stars or fewer</span>} />
@@ -184,7 +184,7 @@ function BonusDialog({ g, onClose }: { g: Guest | null; onClose: () => void }) {
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={!(Number(points) > 0) || !reason.trim()}>Give {points} points</Button>
+          <Button type="submit" variant="primary" disabled={!(Number(points) > 0) || !reason.trim()}>Give {points} {Number(points) === 1 ? 'point' : 'points'}</Button>
         </>
       }
     >

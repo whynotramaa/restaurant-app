@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AccessibilityInfo } from 'react-native'
 import { money, symbolFor, useStore } from '@resto/core'
 import { duration } from '@resto/tokens'
 
 export function useMoney() {
-  const s = useStore()
-  return { m: (paisa: number, decimals = false) => money(s, paisa, decimals), symbol: symbolFor(s) }
+  const settings = useStore((s) => s.settings)
+  return useMemo(() => ({ m: (paisa: number, decimals = false) => money({ settings }, paisa, decimals), symbol: symbolFor({ settings }) }), [settings])
 }
 
 export function useCountUp(target: number, ms = duration.countUp) {

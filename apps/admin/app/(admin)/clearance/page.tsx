@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Check, Flag, Plus, Lock, Landmark } from 'lucide-react'
 import { useStore, money, todayClearance, setClearance, addDeposit, closeDay, methodLabel, symbolFor } from '@resto/core'
 import { fmtDateLong, fmtDateTime, toPaisa, toRupees } from '@resto/core'
-import { PageHead, Card, Button, Status, Empty, Dialog, Field, MoneyInput, toast, tone } from '@/components/ui'
+import { PageHead, Card, Button, Status, Empty, Dialog, Field, MoneyInput, ConfirmDialog, toast, tone } from '@/components/ui'
 import type { Clearance, ClearanceLine } from '@resto/core'
 
 const ST: Record<ClearanceLine['status'], [string, string]> = { pending: ['To check', tone.butter], cleared: ['Cleared', tone.success], flagged: ['Flagged', tone.danger] }
@@ -16,16 +16,28 @@ export default function ClearancePage() {
   const [sel, setSel] = useState(days[1]?.closed === false ? days[1].date : today.date)
   const day = days.find((d) => d.date === sel) ?? today
   const [deposit, setDeposit] = useState(false)
+  const [closing, setClosing] = useState(false)
   const pending = day.lines.some((l) => l.status === 'pending')
 
   return (
     <div className="a-page">
+      <ConfirmDialog
+        open={closing}
+        onClose={() => setClosing(false)}
+        title={`Close ${day.date === today.date ? 'today' : fmtDateLong(day.date)}?`}
+        body="Bills from this day stop taking payments, and the owner gets the summary by email. A closed day cannot be reopened."
+        confirm="Close the day"
+        onConfirm={() => {
+          closeDay(day.date)
+          toast(`${fmtDateLong(day.date)} closed. The owner gets the summary by email.`)
+        }}
+      />
       <PageHead
         title="Daily clearance"
         sub="Match what each payment method recorded against what actually arrived: cash counted, card and QR settlements. Closing a day locks its bills."
         actions={
           !day.closed && (
-            <Button variant="primary" icon={<Lock />} disabled={pending} onClick={() => { closeDay(day.date); toast(`${fmtDateLong(day.date)} closed. The owner gets the summary by email.`) }} title={pending ? 'Clear or flag every method first' : undefined}>
+            <Button variant="primary" icon={<Lock />} disabled={pending} onClick={() => setClosing(true)} title={pending ? 'Clear or flag every method first' : undefined}>
               Close {day.date === today.date ? 'today' : 'this day'}
             </Button>
           )

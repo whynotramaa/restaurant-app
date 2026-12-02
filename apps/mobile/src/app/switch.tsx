@@ -1,6 +1,6 @@
 import { View } from 'react-native'
 import { Redirect, router } from 'expo-router'
-import { ChefHat, HandPlatter, LayoutDashboard } from 'lucide-react-native'
+import { ChefHat, HandPlatter, LayoutDashboard } from '@/components/icons'
 import { radius } from '@resto/tokens'
 import { useTheme } from '@/theme'
 import { Card, Screen, T } from '@/components'
@@ -8,7 +8,7 @@ import { AccountButton } from '@/components/account'
 import { pathFor, setView, useMe, viewLabel, type View as ViewName } from '@/lib/session'
 
 const info: Record<ViewName, { icon: typeof ChefHat; line: string }> = {
-  kitchen: { icon: ChefHat, line: 'Tickets for your station, bumping and the all-day count.' },
+  kitchen: { icon: ChefHat, line: 'Tickets for your station and the day’s totals.' },
   waiter: { icon: HandPlatter, line: 'Deliver ready dishes, answer requests and open tables.' },
   admin: { icon: LayoutDashboard, line: 'Today, floor, orders, bills, money and reports.' },
 }

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { closeShift, isOwner, money, symbolFor, toPaisa, useStore } from '@resto/core'
 import { Field, Input, MoneyInput, Sheet, SlideAction, T, toast } from '@/components'
+import { useChanged } from '@/lib/hooks'
 
 export type CloseResult = { expected: number; counted: number; diff: number }
 
@@ -9,12 +10,13 @@ export function CloseShift({ open, onClose, onDone }: { open: boolean; onClose: 
   const owner = isOwner(s)
   const [counted, setCounted] = useState('')
   const [note, setNote] = useState('')
-  useEffect(() => {
+  const fresh = useChanged(open)
+  if (fresh) {
     if (open) {
       setCounted('')
       setNote('')
     }
-  }, [open])
+  }
   const total = toPaisa(counted || 0)
   return (
     <Sheet

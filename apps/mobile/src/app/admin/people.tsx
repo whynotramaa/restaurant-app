@@ -1,17 +1,16 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Ban, Crown, Mail, RotateCcw, UserPlus } from 'lucide-react-native'
+import { Ban, Crown, Mail, RotateCcw, UserPlus } from '@/components/icons'
 import { invitePerson, resendInvite, roleLabel, setPersonStatus, setRoles, since, transferOwnership, type Person, type Role } from '@resto/core'
 import { Avatar, Button, Card, Chip, ConfirmSheet, Field, Input, ListCard, Row, Screen, Sheet, Status, T, toast } from '@/components'
 import { OwnerOnly } from '@/components/admin'
 import { useMe } from '@/lib/session'
-import { haptic } from '@/lib/hooks'
 
 type Pick = Exclude<Role, 'master_admin'>
 
 const ROLES: { id: Pick; label: string; body: string }[] = [
   { id: 'admin', label: 'Admin', body: 'Runs service on the web dashboard, desktop and phone: floor, orders, bills, cash, menu, stock and accounts.' },
-  { id: 'kitchen_admin', label: 'Kitchen', body: 'Runs the kitchen screen: starts and bumps tickets, fires courses, marks dishes unavailable, logs waste. Sees no prices.' },
+  { id: 'kitchen_admin', label: 'Kitchen', body: 'Runs the kitchen screen: starts and finishes tickets, marks dishes sold out, logs what is thrown away. Sees no prices.' },
   { id: 'waiter', label: 'Waiter', body: 'Carries ready food, ticks it delivered and answers guest requests. Never takes orders or sees prices.' },
 ]
 const ST: Record<Person['status'], [string, string]> = { active: ['Active', 'success'], invited: ['Invited', 'pop-butter'], revoked: ['Revoked', 'danger'], expired: ['Expired', 'ink-muted'] }
@@ -109,11 +108,10 @@ export default function People() {
               <Button
                 variant="primary"
                 label="Send invite"
-                disabled={!invRoles.length || taken || !name.trim() || !email.trim()}
+                disabled={!invRoles.length || taken || !name.trim() || !/^\S+@\S+\.\S+$/.test(email.trim())}
                 block
                 onPress={() => {
                   invitePerson(name.trim(), email.trim(), invRoles)
-                  haptic.success()
                   toast(`Invite sent to ${email.trim()}.`)
                   setInviting(false)
                 }}
@@ -150,8 +148,7 @@ export default function People() {
                   block
                   onPress={() => {
                     setRoles(live.id, roles)
-                    haptic.success()
-                    toast(`Roles for ${live.name} updated. They get an email.`)
+                    toast(`Roles for ${live.name} updated.`)
                     setOpen(null)
                   }}
                 />
@@ -167,7 +164,7 @@ export default function People() {
               <Button variant="danger" label="Revoke access" icon={(p) => <Ban {...p} />} block onPress={() => { setOpen(null); setRevoking(live) }} />
             ) : null}
             {live.status === 'revoked' ? (
-              <Button label="Restore" icon={(p) => <RotateCcw {...p} />} block onPress={() => { setPersonStatus(live.id, 'active'); haptic.success(); toast(`${live.name} can sign in again.`); setOpen(null) }} />
+              <Button label="Restore" icon={(p) => <RotateCcw {...p} />} block onPress={() => { setPersonStatus(live.id, 'active'); toast(`${live.name} can sign in again.`); setOpen(null) }} />
             ) : null}
             {isSelf ? <T v="bodyS" c="ink-muted">This is you. You cannot change your own roles or access.</T> : null}
           </View>
@@ -185,7 +182,6 @@ export default function People() {
         onConfirm={(reason) => {
           if (!revoking) return
           setPersonStatus(revoking.id, 'revoked', reason)
-          haptic.warn()
           toast(`${revoking.name} was signed out everywhere.`)
         }}
       />
@@ -199,7 +195,6 @@ export default function People() {
         onConfirm={() => {
           if (!handing) return
           transferOwnership(handing.id)
-          haptic.commit()
           toast(`${handing.name} is now the owner.`)
         }}
       />

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { X, ArrowUp, ArrowDown, Check, CircleAlert, ChevronRight, Armchair, CalendarClock, Users, UtensilsCrossed, Soup, Receipt, Wallet, Sparkles, Inbox, CalendarCheck, DoorOpen, Ban, UserX, Hourglass, BellRing, CircleDot, Lock, Flag, MessageSquareWarning, MessageSquareReply, BadgeCheck, CircleX, CircleDashed, TriangleAlert, CircleCheck, Mail, ShieldOff, TimerOff, PenLine, Send, PackageCheck, ListChecks, CheckCheck, Flame, ChefHat, CirclePause, type LucideIcon } from 'lucide-react'
 import { ART } from '@resto/core'
 import type { Art as ArtName } from '@resto/core'
-import { initials } from '@resto/core'
+import { initials, onMail } from '@resto/core'
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'ink'; size?: 'xs' | 'md' | 'lg'; icon?: ReactNode; loading?: boolean; block?: boolean }
 
@@ -13,7 +13,7 @@ export function Button({ variant = 'secondary', size = 'md', icon, loading, bloc
   const iconOnly = !children
   const cls = ['m-btn', `m-btn-${variant}`, size === 'xs' && 'm-btn-xs', size === 'lg' && 'm-btn-lg', iconOnly && 'm-btn-icon', block && 'm-btn-block', loading && 'is-loading', className].filter(Boolean).join(' ')
   return (
-    <button type={type} className={cls} aria-busy={loading || undefined} title={iconOnly ? rest['aria-label'] : undefined} {...rest}>
+    <button type={type} className={cls} aria-busy={loading || undefined} title={iconOnly ? rest['aria-label'] : undefined} {...rest} disabled={rest.disabled || loading}>
       <span className="m-btn-label">
         {icon}
         {children}
@@ -197,11 +197,18 @@ export function Tabs<T extends string>({ value, onChange, items, label }: { valu
 export function Dialog({ open, onClose, title, sub, children, footer, wide, xl, onSubmit }: { open: boolean; onClose: () => void; title: string; sub?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; xl?: boolean; onSubmit?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
+  const [shown, setShown] = useState(open)
   useEffect(() => {
     const d = ref.current
     if (!d) return
-    if (open && !d.open) d.showModal()
-    if (!open && d.open) d.close()
+    if (open) {
+      setShown(true)
+      if (!d.open) d.showModal()
+      return
+    }
+    if (d.open) d.close()
+    const t = setTimeout(() => setShown(false), 180)
+    return () => clearTimeout(t)
   }, [open])
   const body = (
     <>
@@ -227,7 +234,7 @@ export function Dialog({ open, onClose, title, sub, children, footer, wide, xl, 
       }}
       onClick={(e) => e.target === ref.current && onClose()}
     >
-      {open &&
+      {shown &&
         (onSubmit ? (
           <form
             style={{ display: 'contents' }}
@@ -290,13 +297,16 @@ export function toast(msg: string, opts: { tone?: 'success' | 'danger'; action?:
   toastListener?.({ id: ++toastId, msg, tone: opts.tone ?? 'success', action: opts.action, onAction: opts.onAction })
 }
 
+onMail((msg, ok) => toast(msg, { tone: ok ? 'success' : 'danger' }))
+
 export function ToastHost() {
   const [items, setItems] = useState<(ToastItem & { out?: boolean })[]>([])
   useEffect(() => {
     toastListener = (t) => {
+      const life = t.action ? 6000 : 3800
       setItems((x) => [...x.slice(-2), t])
-      setTimeout(() => setItems((x) => x.map((y) => (y.id === t.id ? { ...y, out: true } : y))), 3800)
-      setTimeout(() => setItems((x) => x.filter((y) => y.id !== t.id)), 4200)
+      setTimeout(() => setItems((x) => x.map((y) => (y.id === t.id ? { ...y, out: true } : y))), life)
+      setTimeout(() => setItems((x) => x.filter((y) => y.id !== t.id)), life + 200)
     }
     return () => {
       toastListener = null
@@ -309,7 +319,13 @@ export function ToastHost() {
           <span className={`m-toast-ico${t.tone === 'danger' ? ' is-danger' : ''}`}>{t.tone === 'danger' ? <CircleAlert aria-hidden="true" /> : <Check aria-hidden="true" />}</span>
           <span>{t.msg}</span>
           {t.action && (
-            <button type="button" onClick={t.onAction}>
+            <button
+              type="button"
+              onClick={() => {
+                t.onAction?.()
+                setItems((x) => x.map((y) => (y.id === t.id ? { ...y, out: true } : y)))
+              }}
+            >
               {t.action}
             </button>
           )}

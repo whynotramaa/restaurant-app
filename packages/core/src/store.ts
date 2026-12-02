@@ -1,18 +1,25 @@
 import { useSyncExternalStore } from 'react'
+import { produce, setAutoFreeze } from 'immer'
 import { computeBill, formatMoney, newId, applyBps } from '@resto/domain'
 import { seed, STATE_VERSION, dayKey } from './seed'
-import type { AuditEvent, Channel, ClearMethod, Discount, DiningTable, Line, MenuItem, Notice, OutPayment, Payable, Person, PayMethod, POLine, Role, State, Tab, Category, ModGroup, StockItem, Supplier, CreditCustomer, Booking, Area, Settings, KitchenAlert } from './types'
+import { creditUser, grantBirthdays, offerDiscount, reverseUser } from './diner'
+import { fmtDateLong, fmtTime } from './format'
+import type { WaitParty, AuditEvent, Channel, ClearMethod, Discount, DiningTable, Line, MenuItem, Notice, OutPayment, Payable, Person, PayMethod, POLine, Role, State, Tab, Category, ModGroup, StockItem, Supplier, CreditCustomer, Booking, Area, Settings, KitchenAlert } from './types'
 
 export type Storage = { getItem: (key: string) => string | null | undefined; setItem: (key: string, value: string) => void }
-export type StoreConfig = { storage: Storage; device: string }
+export type StoreConfig = { storage: Storage; device: string; api?: string }
 
 const KEY = 'puzzles-admin-demo'
 let config: StoreConfig | null = typeof localStorage !== 'undefined' ? { storage: localStorage, device: 'Web · this browser' } : null
 let state: State | null = null
 const listeners = new Set<() => void>()
 
+setAutoFreeze(false)
+
 export function configureStore(c: StoreConfig) {
+  flushStore()
   config = c
+  api = c.api
   state = null
 }
 
@@ -24,22 +31,44 @@ function load(): State {
       const parsed = JSON.parse(raw) as State
       if (parsed.version === STATE_VERSION && parsed.seededOn === dayKey(new Date())) {
         state = parsed
+        grantBirthdays(state)
         return state
       }
       const fresh = seed()
       fresh.session = parsed.session
+      fresh.apiToken = parsed.apiToken
+      if (parsed.loyalty) fresh.loyalty = { ...fresh.loyalty, ...parsed.loyalty }
+      if (parsed.campaigns) fresh.campaigns = parsed.campaigns
+      if (parsed.users) {
+        fresh.users = parsed.users
+        fresh.userSession = parsed.userSession
+        fresh.bookings.push(...(parsed.bookings ?? []).filter((b) => b.userId && b.status !== 'cancelled' && new Date(b.at).getTime() > Date.now()))
+      }
       state = fresh
+      grantBirthdays(state)
       return state
     }
   } catch {}
   state = seed()
+  grantBirthdays(state)
   return state
 }
 
-function save() {
+let pending: ReturnType<typeof setTimeout> | undefined
+export function flushStore() {
+  if (!pending) return
+  clearTimeout(pending)
+  pending = undefined
   try {
     config?.storage.setItem(KEY, JSON.stringify(state))
   } catch {}
+}
+const save = () => {
+  pending ??= setTimeout(flushStore, 400)
+}
+if (typeof document !== 'undefined') {
+  addEventListener('pagehide', flushStore)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushStore())
 }
 
 export const getState = () => load()
@@ -49,13 +78,19 @@ const subscribe = (fn: () => void) => {
   return () => listeners.delete(fn)
 }
 
-export function useStore(): State {
-  return useSyncExternalStore(subscribe, load, load)
+export function useStore(): State
+export function useStore<T>(pick: (s: State) => T): T
+export function useStore<T>(pick?: (s: State) => T): State | T {
+  const get: () => State | T = pick ? () => pick(load()) : load
+  return useSyncExternalStore<State | T>(subscribe, get, get)
 }
 
 export function act(fn: (s: State) => void) {
-  const next = structuredClone(load())
-  fn(next)
+  const prev = load()
+  const next = produce(prev, (d) => {
+    fn(d)
+  })
+  if (next === prev) return
   state = next
   save()
   listeners.forEach((l) => l())
@@ -112,6 +147,10 @@ export function dueStatus(amount: number, paid: number, dueAt: string): DueStatu
 
 export const isToday = (iso: string) => dayKey(new Date(iso)) === dayKey(new Date())
 export const lowStock = (s: State) => s.stock.filter((i) => i.onHand < i.min)
+export const toOrder = (s: State) => {
+  const onOrder = new Set(s.pos.filter((p) => p.status === 'draft' || p.status === 'sent' || p.status === 'partly_received').flatMap((p) => p.lines.map((l) => l.stockId)))
+  return lowStock(s).filter((i) => !onOrder.has(i.id))
+}
 
 export function signIn(personId: string) {
   act((s) => {
@@ -124,6 +163,7 @@ export function signIn(personId: string) {
 export const signOut = () => act((s) => {
   log(s, 'session.sign_out', me(s)?.name ?? '')
   s.session = undefined
+  if (!s.userSession) s.apiToken = undefined
 })
 
 export function canSignIn(s: State, email: string, opts: { staff?: boolean } = {}): { ok: true; person: Person } | { ok: false; reason: string } {
@@ -411,6 +451,7 @@ export function applyDiscount(tabId: string, d: { kind: 'percent'; bps: number }
   const tab = s.tabs.find((x) => x.id === tabId)!
   const totals = tabTotals(s, tab)
   const bps = d.kind === 'percent' ? d.bps : Math.round((d.amount / Math.max(totals.subtotal, 1)) * 10_000)
+  if (bps <= 0 || bps > 10_000) return { ok: false, msg: 'A discount must be more than nothing and no more than the whole bill.' }
   if (bps > s.settings.discountLimitBps && !isOwner(s)) {
     act((x) => {
       x.approvals.unshift({ id: newId(), kind: 'discount', at: nowIso(), by: actor(x).name, title: `${d.kind === 'percent' ? `${d.bps / 100}%` : money(x, d.amount)} off ${tab.tableLabel ? `Table ${tab.tableLabel}` : `#${tab.no}`}`, detail: `Admin limit is ${x.settings.discountLimitBps / 100}%.`, reason, amount: d.kind === 'flat' ? d.amount : applyBps(totals.subtotal, d.bps), status: 'pending', tabId, bps })
@@ -430,8 +471,36 @@ export function applyDiscount(tabId: string, d: { kind: 'percent'; bps: number }
 export const removeDiscount = (tabId: string) => act((s) => {
   const t = s.tabs.find((x) => x.id === tabId)!
   t.discount = undefined
+  if (t.offer) {
+    const o = s.users.find((u) => u.id === t.offer!.userId)?.offers.find((x) => x.id === t.offer!.offerId)
+    if (o) o.usedAt = undefined
+    t.offer = undefined
+  }
   log(s, 'bill.discount_remove', `#${t.no}`)
 })
+
+export function applyOffer(tabId: string, userId: string, offerId: string): Result {
+  const s = load()
+  const tab = s.tabs.find((x) => x.id === tabId)
+  const o = s.users.find((u) => u.id === userId)?.offers.find((x) => x.id === offerId)
+  if (!tab || !o) return { ok: false, msg: 'That offer is not on this account.' }
+  if (o.usedAt || o.expiresAt < nowIso()) return { ok: false, msg: 'That offer is used or expired.' }
+  if (tab.discount) return { ok: false, msg: 'Remove the current discount first. A bill takes one discount.' }
+  const r = offerDiscount(s, tab, o)
+  if (!r.ok) return r
+  if (r.bps > s.settings.discountLimitBps && !isOwner(s)) return { ok: false, msg: `This offer is above your ${s.settings.discountLimitBps / 100}% limit. Ask the owner to apply it.` }
+  act((x) => {
+    const t = x.tabs.find((y) => y.id === tabId)!
+    const by = actor(x).first
+    const reason = `${o.title} (${o.code})`
+    t.discount = r.d.kind === 'percent' ? { kind: 'percent', bps: r.d.bps, reason, by } : { kind: 'flat', amount: r.d.amount, reason, by }
+    t.userId = userId
+    t.offer = { userId, offerId, code: o.code }
+    x.users.find((u) => u.id === userId)!.offers.find((y) => y.id === offerId)!.usedAt = nowIso()
+    log(x, 'bill.offer', `Bill for ${t.tableLabel ? `Table ${t.tableLabel}` : `#${t.no}`}`, o.code, o.title)
+  })
+  return { ok: true, msg: `${o.title} applied.` }
+}
 
 export function recordPayment(tabId: string, method: PayMethod, amount: number, ref?: string, customerId?: string) {
   act((s) => {
@@ -447,7 +516,9 @@ export function recordPayment(tabId: string, method: PayMethod, amount: number, 
       tab.status = 'paid'
       tab.closedAt = nowIso()
       if (!tab.billNo) tab.billNo = s.nextBillNo++
+      if (!tab.receiptKey) tab.receiptKey = newId().replace(/-/g, '').slice(-16)
       tab.lines.forEach((l) => l.state !== 'voided' && (l.state = 'served'))
+      creditUser(s, tab)
       const table = s.tables.find((x) => x.id === tab.tableId)
       if (table && table.tabId === tab.id) Object.assign(table, { state: 'cleaning', code: undefined, request: undefined, tabId: undefined })
     } else tab.status = 'partially_paid'
@@ -456,9 +527,13 @@ export function recordPayment(tabId: string, method: PayMethod, amount: number, 
 }
 export const methodLabel = (m: PayMethod | ClearMethod | 'bank') => ({ cash: 'Cash', card: 'Card', qr: 'QR', credit: 'Credit account', bank: 'Bank transfer' })[m]
 
+export const refundedOf = (s: State, tab: Tab) => s.tabs.filter((x) => x.kind === 'credit_note' && tab.billNo && x.refOf === String(tab.billNo)).reduce((a, x) => a + x.lines.reduce((b, l) => b + l.price * l.qty, 0), 0)
+
 export function requestRefund(tabId: string, amount: number, reason: string): Result {
   const s = load()
   const tab = s.tabs.find((x) => x.id === tabId)!
+  const left = tabTotals(s, tab).total - refundedOf(s, tab)
+  if (amount <= 0 || amount > left) return { ok: false, msg: `Only ${money(s, Math.max(left, 0))} is left to refund on this bill.` }
   if (isOwner(s)) {
     act((x) => issueCreditNote(x, tabId, amount, reason))
     return { ok: true, msg: `Credit note issued for ${money(s, amount)}.` }
@@ -474,6 +549,7 @@ function issueCreditNote(s: State, tabId: string, amount: number, reason: string
   const orig = s.tabs.find((x) => x.id === tabId)
   const no = s.nextBillNo++
   s.tabs.push({ id: newId(), no: s.nextOrderNo++, billNo: no, kind: 'credit_note', refOf: orig?.billNo ? String(orig.billNo) : undefined, channel: orig?.channel ?? 'counter', guests: 0, name: orig?.billNo ? `Credit note for #${orig.billNo}` : 'Credit note', openedAt: nowIso(), closedAt: nowIso(), lines: [{ id: newId(), itemId: '', name: reason, qty: 1, price: amount, state: 'served', origin: { kind: 'staff', name: actor(s).first }, at: nowIso() }], payments: [{ id: newId(), method: orig?.payments[0]?.method ?? 'cash', amount: -amount, at: nowIso(), by: actor(s).first }], status: 'paid', createdBy: actor(s).first })
+  if (orig) reverseUser(s, orig, s.tabs[s.tabs.length - 1]!, amount)
   log(s, 'bill.credit_note', `Credit note #${no}`, money(s, amount), reason)
 }
 
@@ -495,7 +571,7 @@ export function decideApproval(id: string, approve: boolean, note?: string) {
         }
       }
       if (a.kind === 'discount' && tab) tab.discount = { kind: 'percent', bps: a.bps ?? 0, reason: a.reason, by: a.by.split(' ')[0] }
-      if (a.kind === 'refund') issueCreditNote(s, a.tabId ?? '', a.amount, a.reason)
+      if (a.kind === 'refund' && tab) issueCreditNote(s, tab.id, Math.min(a.amount, Math.max(tabTotals(s, tab).total - refundedOf(s, tab), 0)), a.reason)
     }
     log(s, approve ? 'approval.approve' : 'approval.reject', a.title, undefined, note || a.reason)
   })
@@ -699,19 +775,72 @@ export const resolveFeedback = (id: string) => act((s) => {
   log(s, 'feedback.resolve', f.guest, `${f.rating} stars`)
 })
 
-export const setBookingStatus = (id: string, status: Booking['status']) => act((s) => {
-  const b = s.bookings.find((x) => x.id === id)!
-  b.status = status
-  log(s, `booking.${status}`, b.name, `${b.party} guests`)
+export const setBookingStatus = (id: string, status: Booking['status']) => {
+  act((s) => {
+    const b = s.bookings.find((x) => x.id === id)!
+    b.status = status
+    log(s, `booking.${status}`, b.name, `${b.party} guests`)
+  })
+  bookingMail(id)
+}
+
+export function bookingMail(id: string) {
+  const b = getState().bookings.find((x) => x.id === id)
+  if (!b || (b.status !== 'confirmed' && b.status !== 'cancelled')) return
+  if (b.status === 'cancelled' && b.reminderId) mail({ kind: 'cancel', id: b.reminderId })
+  const who = b.name || b.email
+  const done = (r: Record<string, unknown>) => b.status === 'cancelled' ? `Cancellation email sent to ${who}.` : r.reminder === false ? `Confirmation email sent to ${who}. The reminder could not be scheduled.` : `Confirmation email sent to ${who}.`
+  mail({ kind: 'booking', status: b.status, to: b.email, name: b.name, party: b.party, at: b.at, when: `${fmtDateLong(b.at)}, ${fmtTime(b.at)}` }, done).then((r) => {
+    const reminderId = typeof r?.reminderId === 'string' ? r.reminderId : undefined
+    if (reminderId) act((s) => {
+      const x = s.bookings.find((y) => y.id === id)
+      if (x) x.reminderId = reminderId
+    })
+  })
+}
+
+let api: string | undefined = typeof localStorage !== 'undefined' ? '' : undefined
+export const setApi = (url: string | undefined) => {
+  api = url
+}
+export const setApiToken = (token: unknown) => act((s) => {
+  s.apiToken = typeof token === 'string' ? token : undefined
 })
+type MailNote = (msg: string, ok: boolean) => void
+let mailNote: MailNote = () => {}
+export const onMail = (fn: MailNote) => {
+  mailNote = fn
+}
+
+export async function mail(body: Record<string, unknown>, done?: (r: Record<string, unknown>) => string): Promise<Record<string, unknown> | null> {
+  const fail = (why: string) => {
+    mailNote(`Email not sent. ${why}`, false)
+    return null
+  }
+  const session = getState().apiToken
+  if (api === undefined) return fail('This app is not connected to the Puzzles server.')
+  if (!session) return fail('Sign out, then sign in again with the code we email you.')
+  const r = await fetch(`${api}/api/notify`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, session }) }).catch(() => null)
+  if (!r) return fail('Check the internet connection and try again.')
+  const data = (await r.json().catch(() => null)) as Record<string, unknown> | null
+  if (!r.ok || !data) return fail(typeof data?.error === 'string' ? data.error : 'The server did not answer. Try again in a minute.')
+  if (done) mailNote(done(data), true)
+  return data
+}
 export const addBooking = (b: Omit<Booking, 'id'>) => act((s) => {
   s.bookings.push({ ...b, id: newId() })
   log(s, 'booking.add', b.name, `${b.party} guests`)
 })
-export const setWaitStatus = (id: string, status: 'notified' | 'seated' | 'left') => act((s) => {
-  const w = s.waitlist.find((x) => x.id === id)!
-  w.status = status
-})
+export const setWaitStatus = (id: string, status: WaitParty['status']) => {
+  act((s) => {
+    const w = s.waitlist.find((x) => x.id === id)!
+    w.status = status
+  })
+  const s = getState()
+  const w = s.waitlist.find((x) => x.id === id)
+  const u = w?.userId ? s.users.find((x) => x.id === w.userId) : undefined
+  if (status === 'notified' && u) mail({ kind: 'waitlist', to: u.email, name: u.name }, () => `Table-ready email sent to ${u.name || u.email}.`)
+}
 export const addWait = (name: string, party: number, quoted: number) => act((s) => {
   s.waitlist.push({ id: newId(), name, party, quoted, joinedAt: nowIso(), status: 'waiting' })
 })

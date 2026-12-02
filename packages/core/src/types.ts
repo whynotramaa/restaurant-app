@@ -25,6 +25,7 @@ export type Settings = {
   payableReminderDays: number
   pointsPer100: number
   accent: string
+  orderAheadCap: number
 }
 
 export type Area = { id: string; name: string }
@@ -71,12 +72,15 @@ export type MenuItem = {
   art: Art
   tint: 'butter' | 'rose' | 'sky' | 'mint' | 'lilac'
   popular?: boolean
+  allergens?: Allergen[]
+  contains?: string[]
+  memberOnly?: boolean
 }
 
 export type LineState = 'held' | 'sent' | 'preparing' | 'ready' | 'served' | 'voided'
 export type Origin = { kind: 'guest'; device: string } | { kind: 'staff'; name: string }
 export type KitchenAlert = { kind: 'cancelled'; by: string; at: string; acked?: boolean }
-export type Line = { id: string; itemId: string; name: string; qty: number; price: number; mods?: string; note?: string; course?: number; state: LineState; origin: Origin; at: string; voidReason?: string; startedAt?: string; readyAt?: string; alert?: KitchenAlert }
+export type Line = { id: string; itemId: string; name: string; qty: number; price: number; mods?: string; note?: string; course?: number; state: LineState; origin: Origin; at: string; allergy?: string; voidReason?: string; startedAt?: string; readyAt?: string; alert?: KitchenAlert }
 export type PayMethod = 'cash' | 'card' | 'qr' | 'credit'
 export type Payment = { id: string; method: PayMethod; amount: number; at: string; by: string; ref?: string; customerId?: string }
 export type Channel = 'dine_in' | 'counter' | 'takeaway' | 'phone'
@@ -101,6 +105,11 @@ export type Tab = {
   status: TabStatus
   createdBy: string
   guestId?: string
+  userId?: string
+  pickupAt?: string
+  receiptKey?: string
+  pointsPosted?: number
+  offer?: { userId: string; offerId: string; code: string }
 }
 
 export type Shift = { id: string; openedAt: string; openedBy: string; float: number; closedAt?: string; closedBy?: string; counted?: number; expected?: number; note?: string }
@@ -126,10 +135,60 @@ export type CreditCustomer = { id: string; name: string; contact: string; email:
 export type Receivable = { id: string; customerId: string; billNo: number; amount: number; issuedAt: string; dueAt: string; collections: OutPayment[]; lastReminder?: string }
 
 export type Guest = { id: string; name: string; email: string; phone?: string; visits: number; spend: number; points: number; lastVisit: string; firstVisit: string; tags: string[]; consent: boolean; notes?: string }
-export type Feedback = { id: string; guest: string; rating: number; comment: string; at: string; table: string; resolved?: boolean }
+export type Feedback = { id: string; guest: string; rating: number; comment: string; at: string; table: string; resolved?: boolean; userId?: string; billNo?: number; dishes?: Record<string, number> }
 export type BookingStatus = 'requested' | 'confirmed' | 'arrived' | 'seated' | 'cancelled' | 'no_show'
-export type Booking = { id: string; name: string; email: string; party: number; at: string; tableId?: string; status: BookingStatus; note?: string }
-export type WaitParty = { id: string; name: string; party: number; joinedAt: string; quoted: number; status: 'waiting' | 'notified' | 'seated' | 'left' }
+export type Booking = { id: string; name: string; email: string; party: number; at: string; tableId?: string; status: BookingStatus; note?: string; userId?: string; seating?: Seating; occasion?: string; preorder?: { itemId: string; qty: number }[]; specialId?: string; reminderId?: string }
+export type WaitParty = { id: string; name: string; party: number; joinedAt: string; quoted: number; status: 'waiting' | 'notified' | 'seated' | 'left'; userId?: string }
+
+export type Allergen = 'peanuts' | 'tree_nuts' | 'dairy' | 'gluten' | 'egg' | 'soy' | 'sesame' | 'shellfish' | 'fish'
+export type DinerDiet = 'veg' | 'nonveg' | 'eggetarian' | 'vegan' | 'jain' | 'halal' | 'no_onion_garlic'
+export type Seating = 'any' | 'window' | 'outdoor' | 'quiet' | 'rooftop'
+export type PointsEntry = { id: string; at: string; points: number; reason: string; billNo?: number }
+export type OfferKind = 'item' | 'percent' | 'flat'
+export type Offer = { id: string; title: string; body: string; code: string; kind: OfferKind; value: number; itemId?: string; source: 'reward' | 'campaign' | 'gift' | 'birthday' | 'welcome'; at: string; expiresAt: string; usedAt?: string; seen?: boolean }
+export type Occasion = { label: string; date: string }
+export type User = {
+  id: string
+  email: string
+  name: string
+  username: string
+  birthday?: string
+  birthYear?: number
+  diet: DinerDiet
+  allergies: Allergen[]
+  allergyNote?: string
+  likes: string[]
+  spice: number
+  drinks: string[]
+  avoid: string[]
+  party: number
+  seating: Seating
+  occasions: Occasion[]
+  emailOffers: boolean
+  push: { orders: boolean; bookings: boolean; offers: boolean }
+  onboarded: boolean
+  joinedAt: string
+  points: number
+  ledger: PointsEntry[]
+  favourites: string[]
+  usual?: { itemId: string; qty: number; mods?: string; extra: number }[]
+  saved?: Record<string, { options: string[]; note?: string }>
+  bills: Tab[]
+  offers: Offer[]
+  referralCode: string
+  referredBy?: string
+  challengesDone: string[]
+  rated: number[]
+}
+export type Tier = { id: string; name: string; from: number; rate: number }
+export type Reward = { id: string; name: string; points: number; kind: OfferKind; value: number; itemName?: string; art: string }
+export type Challenge = { id: string; title: string; body: string; target: number; bonus: number; kind: 'visits' | 'category' | 'item'; ref?: string }
+export type Loyalty = { tiers: Tier[]; rewards: Reward[]; challenges: Challenge[]; doubleDays: number[]; welcome: number; referral: number; streak: { weeks: number; bonus: number } }
+export type AudienceKind = 'all' | 'recent' | 'lapsed' | 'birthday' | 'tier' | 'diet' | 'likes'
+export type Audience = { kind: AudienceKind; ref?: string }
+export type Campaign = { id: string; title: string; body: string; audience: Audience; kind: OfferKind; value: number; itemId?: string; days: number; at: string; by: string; reached: number; skipped: number }
+export type Special = { id: string; title: string; body: string; at: string; art: Art; seats: number }
+export type GuestLink = { device: string; tableId: string; tabId?: string; attempts: number; blocked?: boolean; at: string }
 
 export type ApprovalKind = 'discount' | 'void' | 'refund'
 export type Approval = { id: string; kind: ApprovalKind; at: string; by: string; title: string; detail: string; reason: string; amount: number; status: 'pending' | 'approved' | 'rejected'; decidedBy?: string; decidedAt?: string; tabId?: string; lineId?: string; bps?: number }
@@ -172,4 +231,11 @@ export type State = {
   events: AuditEvent[]
   notices: Notice[]
   ticketOrder: Record<string, string[]>
+  users: User[]
+  userSession?: { userId: string; at: string }
+  apiToken?: string
+  specials: Special[]
+  loyalty: Loyalty
+  campaigns: Campaign[]
+  guestLinks: GuestLink[]
 }

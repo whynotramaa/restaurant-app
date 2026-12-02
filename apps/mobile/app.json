@@ -15,7 +15,7 @@
     "android": {
       "package": "studio.octate.puzzles",
       "adaptiveIcon": {
-        "backgroundColor": "#0d0d0e",
+        "backgroundColor": "#0F3C65",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -39,7 +39,14 @@
       [
         "expo-notifications",
         {
-          "color": "#f2a7b8"
+          "color": "#ff8a3d"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Puzzles uses the camera to scan the QR code on your table.",
+          "recordAudioAndroid": false
         }
       ]
     ],

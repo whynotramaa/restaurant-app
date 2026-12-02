@@ -1,9 +1,9 @@
 import { View } from 'react-native'
-import { radius, space, touch } from '@resto/tokens'
+import { radius, space } from '@resto/tokens'
 import type { Line, Tab } from '@resto/core'
 import { Button, T } from '@/components'
 import { useTheme } from '@/theme'
-import { alpha } from '@/lib/hooks'
+import { alpha, onColor } from '@/lib/hooks'
 
 function Stripes() {
   const { c } = useTheme()
@@ -23,12 +23,12 @@ export function CancelOverlay({ tab, label, alerts, onAck }: { tab: Tab; label: 
       <Stripes />
       <View style={{ padding: space[4], gap: space[3], alignItems: 'flex-start' }}>
         <View style={{ backgroundColor: c.danger, borderRadius: radius.xs, paddingHorizontal: space[3], paddingVertical: space[1] }}>
-          <T v="title" color={c['on-pop']}>Cancelled</T>
+          <T v="title" color={onColor(c.danger)}>Cancelled</T>
         </View>
         {alerts.map((l) => (
           <View key={l.id} style={{ gap: space[1] }}>
             <T v="kitchen" maxScale={1.3}>{l.qty} × {l.name}</T>
-            <T v="bodyS" c="ink-muted">{label}. Voided by {l.alert?.by}{l.voidReason ? `. ${l.voidReason}` : ''}</T>
+            <T v="bodyS" c="ink-muted">{label}. Cancelled by {l.alert?.by}{l.voidReason ? `. ${l.voidReason}` : ''}</T>
           </View>
         ))}
       </View>

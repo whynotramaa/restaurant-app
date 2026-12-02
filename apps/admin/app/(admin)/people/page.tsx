@@ -231,7 +231,7 @@ function RolesDialog({ p, onClose }: { p: Person | null; onClose: () => void }) 
       onSubmit={() => {
         if (!p) return
         setRoles(p.id, roles)
-        toast(`Roles for ${p.name} updated. They get an email.`)
+        toast(`Roles for ${p.name} updated.`)
         onClose()
       }}
       footer={

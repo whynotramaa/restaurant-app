@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { PackageCheck, Pencil, Plus, Send, Truck, X } from 'lucide-react-native'
+import { PackageCheck, Pencil, Plus, Send, Truck, X } from '@/components/icons'
 import { newId } from '@resto/domain'
-import { cancelPO, createPO, fmtDate, lowStock, receivePO, sendPO, symbolFor, toPaisa, toRupees, upsertSupplier, useStore, type POStatus, type PurchaseOrder, type StockItem, type Supplier } from '@resto/core'
+import { cancelPO, createPO, fmtDate, receivePO, toOrder, sendPO, symbolFor, toPaisa, toRupees, upsertSupplier, useStore, type POStatus, type PurchaseOrder, type StockItem, type Supplier } from '@resto/core'
 import { Button, ConfirmSheet, Empty, Field, IconButton, Input, ListCard, MoneyInput, Row, Screen, Section, Segmented, Select, Sheet, Status, Switch, T, toast } from '@/components'
 import { useTheme } from '@/theme'
 import { useMoney } from '@/lib/money'
-import { haptic } from '@/lib/hooks'
+import { useChanged } from '@/lib/hooks'
 
 const ST: Record<POStatus, [string, string]> = { draft: ['Draft', 'ink-muted'], sent: ['Sent', 'pop-sky'], partly_received: ['Part received', 'pop-butter'], received: ['Received', 'success'], cancelled: ['Cancelled', 'danger'] }
 const dec = (v: string) => v.replace(/[^0-9.]/g, '')
@@ -24,35 +24,36 @@ export default function Purchasing() {
   const [receiving, setReceiving] = useState<PurchaseOrder | null>(null)
   const [cancelling, setCancelling] = useState<PurchaseOrder | null>(null)
   const [supplier, setSupplier] = useState<Supplier | null>(null)
-  useEffect(() => {
+  const fresh = useChanged(params.new)
+  if (fresh) {
     if (params.new) setCreating(true)
-  }, [params.new])
-  const low = lowStock(s)
+  }
+  const need = toOrder(s)
   const openPOs = s.pos.filter((p) => ['draft', 'sent', 'partly_received'].includes(p.status))
   const supName = (id: string) => s.suppliers.find((x) => x.id === id)?.name
   const po = s.pos.find((p) => p.id === detail) ?? null
   const bySupplier = new Map<string, StockItem[]>()
-  low.forEach((i) => bySupplier.set(i.supplierId, [...(bySupplier.get(i.supplierId) ?? []), i]))
+  need.forEach((i) => bySupplier.set(i.supplierId, [...(bySupplier.get(i.supplierId) ?? []), i]))
 
   const makeFromLow = (send: boolean) => {
+    if (!bySupplier.size) return toast('Everything here is already on an open purchase order.')
     bySupplier.forEach((items, sup) => createPO(sup, items.map((i) => ({ stockId: i.id, qty: +(i.par - i.onHand).toFixed(2), cost: i.cost })), send))
-    haptic.commit()
     toast(send ? `${bySupplier.size} purchase orders emailed to suppliers.` : `${bySupplier.size} draft purchase orders made. Review and send them from here.`)
     setView('orders')
   }
 
   return (
-    <Screen title="Purchasing" back="More" sub={`${openPOs.length} orders in progress worth ${m(openPOs.reduce((a, p) => a + poValue(p), 0))}. Receiving stock raises it on the shelf and adds the supplier's bill to To pay.`}>
+    <Screen title="Purchasing" back="More" sub={`${openPOs.length} open ${openPOs.length === 1 ? 'order' : 'orders'} · ${m(openPOs.reduce((a, p) => a + poValue(p), 0))}`}>
       {view === 'suppliers' ? (
         <Button label="Add supplier" variant="primary" icon={(p) => <Plus {...p} />} block onPress={() => setSupplier({ id: newId(), name: '', contact: '', phone: '', email: '', termsDays: 15, supplies: '' })} />
       ) : (
         <Button label="New purchase order" variant="primary" icon={(p) => <Plus {...p} />} block onPress={() => setCreating(true)} />
       )}
-      <Segmented label="Purchasing" value={view} onChange={setView} items={[{ value: 'buy', label: 'To buy', count: low.length }, { value: 'orders', label: 'Purchase orders', count: s.pos.length }, { value: 'suppliers', label: 'Suppliers', count: s.suppliers.length }]} />
+      <Segmented label="Purchasing" value={view} onChange={setView} items={[{ value: 'buy', label: 'To buy', count: need.length }, { value: 'orders', label: 'Purchase orders', count: s.pos.length }, { value: 'suppliers', label: 'Suppliers', count: s.suppliers.length }]} />
 
       {view === 'buy' &&
-        (low.length === 0 ? (
-          <Empty icon={(p) => <Truck {...p} />} title="Nothing to buy." body="Items below their minimum level appear here with a suggested quantity to bring them back to par." />
+        (need.length === 0 ? (
+          <Empty icon={(p) => <Truck {...p} />} title="Nothing to buy." body="Items below their minimum appear here with a quantity to bring them back to par. Items already on an open order are left out." />
         ) : (
           <>
             {[...bySupplier.entries()].map(([sup, items]) => (
@@ -118,7 +119,7 @@ export default function Purchasing() {
         footer={
           po && (po.status === 'draft' || po.status === 'sent' || po.status === 'partly_received') ? (
             <View style={{ gap: 10 }}>
-              {po.status === 'draft' ? <Button label="Send to supplier" variant="primary" icon={(p) => <Send {...p} />} block onPress={() => { sendPO(po.id); haptic.commit(); toast(`PO-${po.no} emailed to ${supName(po.supplierId)}.`) }} /> : null}
+              {po.status === 'draft' ? <Button label="Send to supplier" variant="primary" icon={(p) => <Send {...p} />} block onPress={() => { sendPO(po.id); toast(`PO-${po.no} emailed to ${supName(po.supplierId)}.`) }} /> : null}
               {po.status !== 'draft' ? <Button label="Receive stock" variant="primary" icon={(p) => <PackageCheck {...p} />} block onPress={() => { setDetail(null); setReceiving(po) }} /> : null}
               {po.status !== 'partly_received' ? <Button label="Cancel order" variant="danger" block onPress={() => { setDetail(null); setCancelling(po) }} /> : null}
             </View>
@@ -155,11 +156,11 @@ function NewPO({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { m } = useMoney()
   const [sup, setSup] = useState('')
   const [lines, setLines] = useState<Draft[]>([])
-  useEffect(() => {
-    if (!open) return
+  const fresh = useChanged(open)
+  if (fresh && open) {
     setSup(s.suppliers[0]?.id ?? '')
     setLines([])
-  }, [open])
+  }
   const items = s.stock.filter((i) => i.supplierId === sup)
   const total = lines.reduce((a, l) => a + Math.round(Number(l.qty || 0) * toPaisa(l.cost || 0)), 0)
   const valid = lines.length > 0 && lines.every((l) => l.stockId && Number(l.qty) > 0)
@@ -169,7 +170,6 @@ function NewPO({ open, onClose }: { open: boolean; onClose: () => void }) {
   }
   const make = (send: boolean) => {
     createPO(sup, lines.map((l) => ({ stockId: l.stockId, qty: Number(l.qty), cost: toPaisa(l.cost || 0) })), send)
-    haptic.commit()
     toast(send ? `Order emailed to ${s.suppliers.find((x) => x.id === sup)?.name}.` : 'Draft saved.')
     onClose()
   }
@@ -225,13 +225,15 @@ function ReceiveSheet({ po, onClose }: { po: PurchaseOrder | null; onClose: () =
   const { m } = useMoney()
   const [got, setGot] = useState<Record<string, string>>({})
   const [bill, setBill] = useState(true)
-  useEffect(() => {
+  const fresh = useChanged(po)
+  if (fresh) {
     if (po) {
       setGot(Object.fromEntries(po.lines.map((l) => [l.stockId, String(+(l.qty - l.received).toFixed(2))])))
       setBill(true)
     }
-  }, [po])
-  const value = po ? po.lines.reduce((a, l) => a + Math.round(Number(got[l.stockId] || 0) * l.cost), 0) : 0
+  }
+  const take = (l: PurchaseOrder['lines'][number]) => Math.min(Number(got[l.stockId]) || 0, +(l.qty - l.received).toFixed(2))
+  const value = po ? po.lines.reduce((a, l) => a + Math.round(take(l) * l.cost), 0) : 0
   return (
     <Sheet
       open={!!po}
@@ -241,7 +243,7 @@ function ReceiveSheet({ po, onClose }: { po: PurchaseOrder | null; onClose: () =
       footer={
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <T v="bodySM" style={{ flex: 1 }}>Add the supplier's bill to To pay</T>
+            <T v="bodySM" style={{ flex: 1 }}>Add the supplier&apos;s bill to To pay</T>
             <Switch label="Create a bill to pay" value={bill} onChange={setBill} />
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -254,8 +256,7 @@ function ReceiveSheet({ po, onClose }: { po: PurchaseOrder | null; onClose: () =
                 disabled={value === 0}
                 onPress={() => {
                   if (!po) return
-                  receivePO(po.id, Object.fromEntries(Object.entries(got).map(([k, v]) => [k, Math.min(Number(v) || 0, +(po.lines.find((l) => l.stockId === k)!.qty - po.lines.find((l) => l.stockId === k)!.received).toFixed(2))])), bill)
-                  haptic.success()
+                  receivePO(po.id, Object.fromEntries(po.lines.map((l) => [l.stockId, take(l)])), bill)
                   toast(`Stock received${bill ? ` and ${m(value)} added to To pay` : ''}.`)
                   onClose()
                 }}
@@ -282,10 +283,11 @@ function SupplierSheet({ sup, onClose }: { sup: Supplier | null; onClose: () => 
   const s = useStore()
   const [f, setF] = useState<Supplier | null>(sup)
   const [terms, setTerms] = useState('')
-  useEffect(() => {
+  const fresh = useChanged(sup)
+  if (fresh) {
     setF(sup)
     setTerms(sup ? String(sup.termsDays) : '')
-  }, [sup])
+  }
   const isNew = !!sup && !s.suppliers.some((x) => x.id === sup.id)
   const valid = !!f && f.name.trim().length > 0 && f.email.trim().length > 0
   return (
@@ -297,7 +299,7 @@ function SupplierSheet({ sup, onClose }: { sup: Supplier | null; onClose: () => 
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <View style={{ flex: 1 }}><Button label="Cancel" variant="ghost" block onPress={onClose} /></View>
           <View style={{ flex: 1 }}>
-            <Button label="Save supplier" variant="primary" block disabled={!valid} onPress={() => { if (!f) return; upsertSupplier({ ...f, name: f.name.trim(), termsDays: Number(terms) || 0 }); haptic.commit(); toast(`${f.name.trim()} saved.`); onClose() }} />
+            <Button label="Save supplier" variant="primary" block disabled={!valid} onPress={() => { if (!f) return; upsertSupplier({ ...f, name: f.name.trim(), termsDays: Number(terms) || 0 }); toast(`${f.name.trim()} saved.`); onClose() }} />
           </View>
         </View>
       }

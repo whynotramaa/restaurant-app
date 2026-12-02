@@ -34,4 +34,27 @@ export function check(token: unknown, code: unknown): { ok: true; email: string 
   return { ok: true, email: t.e }
 }
 
-export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' }
+export const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...CORS } })
+export const preflight = () => new Response(null, { status: 204, headers: CORS })
+
+const SESSION = 30 * 24 * 60 * 60 * 1000
+const smac = (email: string, exp: number) => createHmac('sha256', secret()).update(`session|${email}|${exp}`).digest('base64url')
+
+export function session(email: string) {
+  const x = Date.now() + SESSION
+  return Buffer.from(JSON.stringify({ e: email, x, m: smac(email, x) })).toString('base64url')
+}
+
+export function readSession(token: unknown): string | null {
+  if (typeof token !== 'string' || token.length > 1024) return null
+  try {
+    const t = JSON.parse(Buffer.from(token, 'base64url').toString())
+    if (typeof t?.e !== 'string' || typeof t?.x !== 'number' || typeof t?.m !== 'string' || Date.now() > t.x) return null
+    const a = Buffer.from(smac(t.e, t.x))
+    const b = Buffer.from(t.m)
+    return a.length === b.length && timingSafeEqual(a, b) ? t.e : null
+  } catch {
+    return null
+  }
+}

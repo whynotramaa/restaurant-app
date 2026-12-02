@@ -2,21 +2,21 @@ import type { PayableCategory } from './types'
 
 export const CATS: Record<PayableCategory, string> = { rent: 'Rent', utilities: 'Utilities', salaries: 'Salaries', supplier: 'Supplier', maintenance: 'Maintenance', marketing: 'Marketing', subscription: 'Subscription', other: 'Other' }
 
-export const stateWord: Record<string, string> = { free: 'Free', reserved: 'Reserved', seated: 'Seated', ordered: 'Ordered', served: 'Served', bill_requested: 'Bill asked', paid: 'Paid', cleaning: 'Cleaning' }
+export const stateWord: Record<string, string> = { free: 'Free', reserved: 'Reserved', seated: 'Seated', ordered: 'Ordered', served: 'Served', bill_requested: 'Wants bill', paid: 'Paid', cleaning: 'Wiping' }
 
 export const stateToken: Record<string, string> = { free: 'status-free', reserved: 'status-reserved', seated: 'status-seated', ordered: 'status-ordered', served: 'status-ordered', bill_requested: 'status-bill', paid: 'success', cleaning: 'status-cleaning' }
 
 export const TAGS: Record<string, [label: string, token: string]> = {
-  void: ['Void', 'pop-rose'],
+  void: ['Removed', 'pop-rose'],
   discount: ['Discount', 'accent'],
   refund: ['Refund', 'pop-rose'],
   credit_note: ['Refund', 'pop-rose'],
   shift: ['Cash', 'ink'],
-  clearance: ['Clearance', 'pop-mint'],
-  reprint: ['Reprint', 'pop-lilac'],
+  clearance: ['Day closed', 'pop-mint'],
+  reprint: ['Reprint', 'pop-sky'],
   menu: ['Menu', 'pop-butter'],
   stock: ['Stock', 'pop-sky'],
-  person: ['People', 'pop-lilac'],
+  person: ['People', 'pop-butter'],
   approval: ['Approval', 'pop-mint'],
   payment: ['Payment', 'pop-mint'],
   payable: ['To pay', 'pop-butter'],

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ScrollView, View } from 'react-native'
-import { Trash2 } from 'lucide-react-native'
-import { ART, symbolFor, toPaisa, toRupees, upsertItem, useStore, type Art as ArtName, type MenuItem } from '@resto/core'
+import { Trash2 } from '@/components/icons'
+import { ALLERGENS, ART, AVOIDS, symbolFor, toPaisa, toRupees, upsertItem, useStore, type Allergen, type Art as ArtName, type MenuItem } from '@resto/core'
 import { useTheme } from '@/theme'
-import { Button, Field, Input, MoneyInput, Press, Segmented, Select, Sheet, Stepper, Switch, T, toast } from '@/components'
-import { haptic } from '@/lib/hooks'
+import { Button, Chip, Field, Input, MoneyInput, Press, Segmented, Select, Sheet, Stepper, Switch, T, toast } from '@/components'
+import { useChanged } from '@/lib/hooks'
 import { CheckRow } from './check-row'
 import { Thumb } from './thumb'
 
@@ -17,18 +17,18 @@ export function ItemSheet({ item, onClose, onDelete }: { item: MenuItem | null; 
   const [f, setF] = useState<MenuItem | null>(item)
   const [price, setPrice] = useState('')
   const [cost, setCost] = useState('')
-  useEffect(() => {
+  const fresh = useChanged(item)
+  if (fresh) {
     setF(item)
     setPrice(item && item.price ? String(toRupees(item.price)) : '')
     setCost(item && item.cost ? String(toRupees(item.cost)) : '')
-  }, [item])
+  }
   const isNew = !!item && !s.menu.some((m) => m.id === item.id)
   const margin = toPaisa(price || 0) ? Math.round(((toPaisa(price) - toPaisa(cost || 0)) / toPaisa(price)) * 100) : 0
   const valid = !!f && f.name.trim().length > 0 && toPaisa(price || 0) > 0
   const save = () => {
     if (!f || !valid) return
     upsertItem({ ...f, name: f.name.trim(), price: toPaisa(price), cost: toPaisa(cost || 0) })
-    haptic.commit()
     toast(`${f.name.trim()} saved.`)
     onClose()
   }
@@ -66,6 +66,29 @@ export function ItemSheet({ item, onClose, onDelete }: { item: MenuItem | null; 
           <Field label="Spice">
             <Segmented label="Spice" block value={String(f.spice) as '0' | '1' | '2' | '3'} onChange={(v) => setF({ ...f, spice: Number(v) })} items={[{ value: '0', label: 'Not spicy' }, { value: '1', label: 'Mild' }, { value: '2', label: 'Medium' }, { value: '3', label: 'Hot' }]} />
           </Field>
+          <Field label="Allergens" help="Users who list one of these see a warning before they add the dish.">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {(Object.keys(ALLERGENS) as Allergen[]).map((k) => {
+                const on = (f.allergens ?? []).includes(k)
+                return <Chip key={k} label={ALLERGENS[k]} selected={on} onPress={() => setF({ ...f, allergens: on ? (f.allergens ?? []).filter((x) => x !== k) : [...(f.allergens ?? []), k] })} />
+              })}
+            </View>
+          </Field>
+          <Field label="Contains" help="Ingredients diners often skip, so the menu can tell them.">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {AVOIDS.map((k) => {
+                const on = (f.contains ?? []).includes(k)
+                return <Chip key={k} label={cap(k)} selected={on} onPress={() => setF({ ...f, contains: on ? (f.contains ?? []).filter((x) => x !== k) : [...(f.contains ?? []), k] })} />
+              })}
+            </View>
+          </Field>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <T v="bodySM">Members only</T>
+              <T v="caption" c="ink-muted">Only signed-in users can order it.</T>
+            </View>
+            <Switch label="Members only" value={!!f.memberOnly} onChange={(v) => setF({ ...f, memberOnly: v })} />
+          </View>
           <Field label="Prep time, minutes">
             <Stepper label="Prep time, minutes" value={f.prepMin} min={1} max={120} onChange={(v) => setF({ ...f, prepMin: v })} />
           </Field>

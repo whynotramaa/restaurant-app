@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { CheckCheck, HandCoins, Mail, Plus, Users } from 'lucide-react-native'
+import { CheckCheck, HandCoins, Mail, Plus, Users } from '@/components/icons'
 import { newId } from '@resto/domain'
 import { daysFrom, fmtDate, money, paidOf, remindCustomer, since, useStore, type CreditCustomer, type Receivable } from '@resto/core'
 import { radius, space } from '@resto/tokens'
@@ -28,7 +28,7 @@ export default function Receivables() {
   const bills = [...open].sort((a, b) => age(b.r) - age(a.r))
 
   return (
-    <Screen back="More" title="To collect" sub="Bills settled on a credit account become money owed by that customer. Send statements, chase the old ones and record what comes in.">
+    <Screen back="More" title="To collect" sub="Money owed on credit accounts.">
       <View style={{ flexDirection: 'row' }}>
         <Button variant="primary" icon={(p) => <Plus {...p} />} label="Add credit customer" onPress={() => setEditing({ id: newId(), name: '', contact: '', email: '', phone: '', limit: 5_000_000 })} />
       </View>

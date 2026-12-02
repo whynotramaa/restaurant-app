@@ -1,23 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { File, Paths } from 'expo-file-system'
-import * as Sharing from 'expo-sharing'
-import { Banknote, CheckCheck, Plus, Trash2 } from 'lucide-react-native'
+import { Banknote, CheckCheck, Plus, Trash2 } from '@/components/icons'
 import { CATS, dueStatus, dueText, daysFrom, deletePayable, fmtDate, money, paidOf, useStore, type DueStatus, type Payable, type PayableCategory } from '@resto/core'
 import { space } from '@resto/tokens'
 import { Button, Card, ConfirmSheet, Empty, IconButton, Pill, Screen, SearchInput, Segmented, Select, Status, T, toast } from '@/components'
 import { Actions, Item, MiniStat, Split } from '@/views/admin/money/common'
 import { AddPayable, PaySheet } from '@/views/admin/money/payable-sheets'
+import { useChanged } from '@/lib/hooks'
+import { shareCsv } from '@/views/admin/csv'
 
 const ST: Record<DueStatus, [string, string]> = { open: ['Open', 'pop-sky'], partly_paid: ['Part paid', 'pop-butter'], overdue: ['Overdue', 'danger'], paid: ['Paid', 'success'] }
-
-const csvCell = (v: string | number) => {
-  const t = String(v)
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
-}
-
-const toCsv = (rows: (string | number)[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\n')
 
 export default function Payables() {
   const s = useStore()
@@ -28,9 +21,10 @@ export default function Payables() {
   const [adding, setAdding] = useState(false)
   const [paying, setPaying] = useState<Payable | null>(null)
   const [removing, setRemoving] = useState<Payable | null>(null)
-  useEffect(() => {
+  const fresh = useChanged(isNew)
+  if (fresh) {
     if (isNew === '1') setAdding(true)
-  }, [isNew])
+  }
 
   const rows = useMemo(() => s.payables.map((p) => ({ p, paid: paidOf(p), st: dueStatus(p.amount, paidOf(p), p.dueAt) })), [s.payables])
   const left = (x: (typeof rows)[number]) => x.p.amount - x.paid
@@ -49,20 +43,10 @@ export default function Payables() {
     .sort((a, b) => a.p.dueAt.localeCompare(b.p.dueAt))
   const sum = (l: typeof rows) => money(s, l.reduce((a, x) => a + left(x), 0))
 
-  const exportCsv = async () => {
-    try {
-      const csv = toCsv([['Vendor', 'Category', 'Description', 'Due', 'Amount', 'Paid', 'Status'], ...rows.map((x) => [x.p.vendor, CATS[x.p.category], x.p.description, x.p.dueAt.slice(0, 10), x.p.amount / 100, x.paid / 100, ST[x.st][0]])])
-      const f = new File(Paths.cache, 'payables.csv')
-      f.create({ overwrite: true })
-      f.write(csv)
-      await Sharing.shareAsync(f.uri, { mimeType: 'text/csv', dialogTitle: 'Export payables' })
-    } catch {
-      toast('The CSV was not exported. Nothing changed, try again.', { tone: 'danger' })
-    }
-  }
+  const exportCsv = () => shareCsv('payables.csv', [['Vendor', 'Category', 'Description', 'Due', 'Amount', 'Paid', 'Status'], ...rows.map((x) => [x.p.vendor, CATS[x.p.category], x.p.description, x.p.dueAt.slice(0, 10), x.p.amount / 100, x.paid / 100, ST[x.st][0]])])
 
   return (
-    <Screen back="More" title="To pay" sub="Rent, utilities, salaries, supplier bills and every other expense, with due dates. Admins get an email before each one falls due.">
+    <Screen back="More" title="To pay" sub="Rent, salaries, suppliers and every other bill.">
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
         <Button variant="primary" icon={(p) => <Plus {...p} />} label="Add a bill" onPress={() => setAdding(true)} />
         <Button variant="ghost" label="Export CSV" onPress={exportCsv} />
@@ -75,7 +59,7 @@ export default function Payables() {
         <View style={{ flexBasis: '47%', flexGrow: 1 }}><MiniStat label="Paid this month" value={money(s, paidMonth)} tone="success" foot="Across every category" /></View>
       </View>
 
-      <Segmented label="Payables" value={view} onChange={setView} block items={[{ value: 'due', label: 'To pay', count: rows.filter((x) => x.st !== 'paid').length }, { value: 'paid', label: 'Paid', count: rows.filter((x) => x.st === 'paid').length }, { value: 'all', label: 'All' }]} />
+      <Segmented label="To pay" value={view} onChange={setView} block items={[{ value: 'due', label: 'To pay', count: rows.filter((x) => x.st !== 'paid').length }, { value: 'paid', label: 'Paid', count: rows.filter((x) => x.st === 'paid').length }, { value: 'all', label: 'All' }]} />
       <Select label="Category" value={cat} onChange={setCat} options={[{ value: 'all' as const, label: 'All categories' }, ...Object.entries(CATS).map(([k, v]) => ({ value: k as PayableCategory, label: v }))]} />
       <SearchInput value={q} onChange={setQ} placeholder="Search vendor or bill" />
 

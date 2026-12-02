@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import * as Print from 'expo-print'
-import { Banknote, Ban, Percent, Printer, Receipt, Split, Undo2, X } from 'lucide-react-native'
+import { Banknote, Ban, Percent, Printer, Receipt, Split, Trash2, Undo2 } from '@/components/icons'
 import { channelLabel, discountLabel, fmtDateTime, fmtTime, isOwner, methodLabel, removeDiscount, requestBill, tabTotals, useStore, voidLine } from '@resto/core'
 import type { Line } from '@resto/core'
-import { Button, Card, ConfirmSheet, Empty, IconButton, Screen, Status, T, toast } from '@/components'
+import { Button, Card, ConfirmSheet, Empty, IconButton, Press, Screen, Status, T, toast } from '@/components'
 import { useTheme } from '@/theme'
 import { useMoney } from '@/lib/money'
 import { DiscountSheet } from '@/views/admin/bills/discount-sheet'
@@ -14,6 +14,7 @@ import { RefundSheet } from '@/views/admin/bills/refund-sheet'
 import { receiptHtml } from '@/views/admin/bills/receipt'
 import { Origin, STATUS } from '@/views/admin/bills/shared'
 import { SplitSheet } from '@/views/admin/bills/split-sheet'
+import { MemberCard } from '@/views/admin/bills/member'
 import { REASONS_VOID } from '@/views/admin/orders/shared'
 
 function Line2({ l, v, c, bold }: { l: string; v: string; c?: 'success' | 'ink-muted' | 'ink'; bold?: boolean }) {
@@ -33,6 +34,7 @@ export default function BillDetail() {
   const [dlg, setDlg] = useState<'discount' | 'split' | 'pay' | 'refund' | null>(null)
   const [preset, setPreset] = useState<number | undefined>()
   const [voiding, setVoiding] = useState<Line | null>(null)
+  const [undisc, setUndisc] = useState(false)
   const t = s.tabs.find((x) => x.id === id)
   if (!t) {
     return (
@@ -53,7 +55,9 @@ export default function BillDetail() {
 
   return (
     <Screen back="Bills" title={heading || `Order #${t.no}`} eyebrow={`${channelLabel(t.channel)} · ${fmtDateTime(t.openedAt)}`} sub={`${t.billNo ? `Bill #${t.billNo}` : `Order #${t.no}, numbered when paid`}${t.guests ? ` · ${t.guests} guests` : ''}`}>
-      <Status token={t.kind === 'credit_note' ? 'pop-lilac' : token}>{t.kind === 'credit_note' ? 'Credit note' : word}</Status>
+      <Status token={t.kind === 'credit_note' ? 'pop-sky' : token}>{t.kind === 'credit_note' ? 'Credit note' : word}</Status>
+
+      <MemberCard t={t} />
 
       <Card>
         {t.lines.map((l, i) => (
@@ -70,7 +74,7 @@ export default function BillDetail() {
               </View>
             </View>
             <T v="numeric" tabular>{m(l.price * l.qty)}</T>
-            {!done && l.state !== 'voided' && t.kind === 'bill' ? <IconButton label={`Void ${l.name}`} size={44} icon={(p) => <Ban {...p} />} tone={c['ink-muted']} onPress={() => setVoiding(l)} /> : null}
+            {!done && l.state !== 'voided' && t.kind === 'bill' ? <IconButton label={`Remove ${l.name}`} size={44} icon={(p) => <Ban {...p} />} tone={c['ink-muted']} onPress={() => setVoiding(l)} /> : null}
           </View>
         ))}
       </Card>
@@ -78,10 +82,14 @@ export default function BillDetail() {
       <Card>
         <Line2 l="Subtotal" v={m(tot.subtotal)} />
         {tot.discount > 0 ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <T v="bodyS" c="ink-muted" style={{ flex: 1 }}>Discount {discountLabel(s, t.discount)} · {t.discount?.reason}</T>
-            {!done ? <IconButton label="Remove discount" size={44} icon={(p) => <X {...p} />} tone={c['ink-muted']} onPress={() => { removeDiscount(t.id) }} /> : null}
-            <T v="bodyS" tabular c="success">−{m(tot.discount)}</T>
+          <View style={{ gap: 6 }}>
+            <Line2 l={`Discount ${discountLabel(s, t.discount)} · ${t.discount?.reason ?? ''}`} v={`−${m(tot.discount)}`} c="success" />
+            {!done ? (
+              <Press onPress={() => setUndisc(true)} accessibilityLabel="Remove discount" hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', height: 28 }}>
+                <Trash2 size={14} color={c.danger} />
+                <T v="caption" c="danger">Remove discount</T>
+              </Press>
+            ) : null}
           </View>
         ) : null}
         {tot.serviceCharge > 0 ? <Line2 l={`Service charge ${s.settings.serviceChargeBps / 100}%`} v={m(tot.serviceCharge)} /> : null}
@@ -121,11 +129,24 @@ export default function BillDetail() {
       <PaySheet open={dlg === 'pay'} onClose={() => setDlg(null)} t={t} preset={preset} />
       <RefundSheet open={dlg === 'refund'} onClose={() => setDlg(null)} t={t} />
       <ConfirmSheet
+        open={undisc}
+        onClose={() => setUndisc(false)}
+        title="Remove the discount?"
+        body={`The bill goes back up by ${m(tot.discount)}. You can add a new discount after.`}
+        confirm="Remove discount"
+        keepLabel="Keep it"
+        danger
+        onConfirm={() => {
+          removeDiscount(t.id)
+          toast('Discount removed.')
+        }}
+      />
+      <ConfirmSheet
         open={!!voiding}
         onClose={() => setVoiding(null)}
-        title={voiding ? `Void ${voiding.qty} × ${voiding.name}?` : ''}
-        body={needsOk ? 'Cooking has started, so the owner approves this void. The item stays on the bill until then.' : 'The item comes off the bill. The kitchen sees the cancellation.'}
-        confirm={needsOk ? 'Ask to void' : 'Void item'}
+        title={voiding ? `Remove ${voiding.qty} × ${voiding.name}?` : ''}
+        body={needsOk ? 'Cooking has started, so the owner has to OK this. The item stays on the bill until then.' : 'The item comes off the bill. The kitchen sees the cancellation.'}
+        confirm={needsOk ? 'Ask the owner' : 'Remove item'}
         keepLabel="Keep item"
         note="Logged with your name and reason."
         danger

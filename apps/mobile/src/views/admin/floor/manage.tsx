@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Plus } from 'lucide-react-native'
+import { Plus } from '@/components/icons'
 import { useStore, upsertTable, deleteTable, upsertArea, type TableShape } from '@resto/core'
 import { newId } from '@resto/domain'
 import { Button, ConfirmSheet, Field, Input, ListCard, Row, Section, Segmented, Select, Sheet, Stepper, TableStatus, T, toast } from '@/components'

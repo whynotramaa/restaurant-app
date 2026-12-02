@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { me, useStore, type Person, type Role, type State } from '@resto/core'
+import { currentUser, me, useStore, type Person, type Role, type State, type User } from '@resto/core'
 import { prefs } from './storage'
 
 export type View = 'kitchen' | 'waiter' | 'admin'
@@ -41,3 +41,12 @@ export function useMe(): { s: State; person?: Person; views: View[]; view?: View
 }
 
 export const pathFor = (v: View) => (v === 'kitchen' ? '/kitchen' : v === 'waiter' ? '/waiter' : '/admin') as '/kitchen' | '/waiter' | '/admin'
+
+export function useUser(): { s: State; user?: User } {
+  const s = useStore()
+  return { s, user: currentUser(s) }
+}
+
+export const userDevice = (u: User) => `user:${u.id}`
+export const savedTable = () => prefs.get('table')
+export const saveTable = (id: string) => prefs.set('table', id)

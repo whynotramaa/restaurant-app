@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { router, type Href } from 'expo-router'
-import { ArrowRightLeft, Check, Clock, Droplets, HandPlatter, Plus, Receipt, RefreshCw } from 'lucide-react-native'
-import { useStore, tabTotals, openTable, closeEmptyTable, markClean, holdTable, releaseTable, newCode, ackRequest, requestBill, moveTab, since, mins, stateToken, type DiningTable } from '@resto/core'
+import { ArrowRightLeft, Check, Clock, Plus, RefreshCw } from '@/components/icons'
+import { REQUEST } from '@/components/admin'
+import { useStore, tabTotals, openTable, closeEmptyTable, markClean, holdTable, releaseTable, newCode, ackRequest, requestBill, moveTab, since, mins } from '@resto/core'
 import { Banner, Button, ConfirmSheet, Empty, Field, Input, Row, Sheet, Stepper, T, TableStatus, toast } from '@/components'
 import { useTheme } from '@/theme'
 import { useMoney } from '@/lib/money'
-import { useTick } from '@/lib/hooks'
+import { useTick, useChanged } from '@/lib/hooks'
 import { radius } from '@resto/tokens'
 
 const LIVE = ['seated', 'ordered', 'served', 'bill_requested']
@@ -28,20 +29,21 @@ export function TableSheet({ id, onClose, onMoved }: { id: string | null; onClos
   const { c } = useTheme()
   const { m } = useMoney()
   const found = s.tables.find((x) => x.id === id)
-  const keep = useRef<DiningTable | undefined>(undefined)
-  if (found) keep.current = found
-  const t = found ?? keep.current
+  const [keep, setKeep] = useState(found)
+  if (found && found !== keep) setKeep(found)
+  const t = found ?? keep
   const [mode, setMode] = useState<'main' | 'move' | 'hold'>('main')
   const [guests, setGuests] = useState(2)
   const [note, setNote] = useState('')
   const [code, setCode] = useState(false)
-  useEffect(() => {
+  const fresh = useChanged(id)
+  if (fresh) {
     setMode('main')
     setNote('')
     setCode(false)
     const x = s.tables.find((z) => z.id === id)
     if (x) setGuests(Math.min(2, x.seats))
-  }, [id])
+  }
 
   if (!t) return null
   const tab = s.tabs.find((x) => x.id === t.tabId)
@@ -54,7 +56,7 @@ export function TableSheet({ id, onClose, onMoved }: { id: string | null; onClos
     onClose()
     router.push(href as Href)
   }
-  const ReqIcon = t.request?.kind === 'water' ? Droplets : t.request?.kind === 'waiter' ? HandPlatter : Receipt
+  const ReqIcon = REQUEST[t.request?.kind ?? 'bill'].icon
 
   let footer: ReactNode = null
   if (mode === 'hold') footer = <Button block variant="primary" label="Hold table" onPress={() => { holdTable(t.id, note.trim() || 'Held'); toast(`Table ${t.label} held.`); setMode('main') }} />

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { addBooking, addWait, fmtDateLong, useStore } from '@resto/core'
 import { Button, Field, Input, Select, Sheet, Stepper, toast } from '@/components'
-import { haptic } from '@/lib/hooks'
+import { useChanged } from '@/lib/hooks'
 import { digits, inDays } from './common'
 
 const slotsFor = (opens: string, closes: string) => {
@@ -22,9 +22,10 @@ export function NewBooking({ open, onClose }: { open: boolean; onClose: () => vo
   const slots = useMemo(() => slotsFor(s.settings.opensAt, s.settings.closesAt), [s.settings.opensAt, s.settings.closesAt])
   const blank = { name: '', email: '', party: 2, date: inDays(0), time: slots.includes('19:30') ? '19:30' : slots[0]!, tableId: '', note: '' }
   const [f, setF] = useState(blank)
-  useEffect(() => {
+  const fresh = useChanged(open)
+  if (fresh) {
     if (open) setF({ ...blank, date: inDays(0) })
-  }, [open])
+  }
   const days = Array.from({ length: 31 }, (_, i) => {
     const d = inDays(i)
     return { value: d, label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : fmtDateLong(`${d}T12:00`) }
@@ -44,7 +45,6 @@ export function NewBooking({ open, onClose }: { open: boolean; onClose: () => vo
           disabled={!ok}
           onPress={() => {
             addBooking({ name: f.name.trim(), email: f.email.trim(), party: f.party, at: new Date(`${f.date}T${f.time}`).toISOString(), tableId: f.tableId || undefined, status: 'confirmed', note: f.note.trim() || undefined })
-            haptic.success()
             toast(`Booking for ${f.name.trim()} saved.`)
             onClose()
           }}
@@ -80,13 +80,14 @@ export function NewWait({ open, onClose }: { open: boolean; onClose: () => void 
   const [name, setName] = useState('')
   const [party, setParty] = useState(2)
   const [quoted, setQuoted] = useState('15')
-  useEffect(() => {
+  const fresh = useChanged(open)
+  if (fresh) {
     if (open) {
       setName('')
       setParty(2)
       setQuoted('15')
     }
-  }, [open])
+  }
   return (
     <Sheet
       open={open}
@@ -100,7 +101,6 @@ export function NewWait({ open, onClose }: { open: boolean; onClose: () => void 
           disabled={!name.trim() || quoted === ''}
           onPress={() => {
             addWait(name.trim(), party, Number(quoted))
-            haptic.success()
             toast(`${name.trim()} added to the waitlist.`)
             onClose()
           }}

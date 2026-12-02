@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ArrowRight, Check, Heart, Minus } from 'lucide-react'
 import { Pattern } from '@/components/pattern'
 import { BrandMark } from '@/components/brand'
-import { ART } from '@resto/core'
+import { ART } from '@resto/core/art'
 
 const NAV = [
   { href: '#service', label: 'Service' },

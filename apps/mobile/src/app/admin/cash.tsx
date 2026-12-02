@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { EyeOff, Lock, Wallet } from 'lucide-react-native'
+import { EyeOff, Lock, Wallet } from '@/components/icons'
 import { fmtDateLong, fmtTime, isOwner, mins, money, openShift, symbolFor, toPaisa, useStore } from '@resto/core'
 import { space } from '@resto/tokens'
 import { Button, Card, Empty, Field, MoneyInput, Screen, Section, Status, T, toast } from '@/components'
@@ -24,7 +24,7 @@ export default function Cash() {
   const diffText = (d: number) => (d === 0 ? 'Exact' : `${d > 0 ? '+' : ''}${money(s, d)}`)
 
   return (
-    <Screen back="More" title="Cash shift" sub="Open the drawer with a float, take cash through the day, then count it blind at close. The owner sees any difference.">
+    <Screen back="More" title="Cash shift" sub="Open with a float, count blind at close.">
       {result && (
         <Card title="Shift closed" sub={owner ? undefined : 'The owner has the count.'} action={<Button size="sm" variant="ghost" label="Done" accessibilityLabel="Dismiss the shift result" onPress={() => setResult(null)} />}>
           {owner && <KV label="Expected in drawer" value={money(s, result.expected)} />}

@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react'
-import { AppState, Platform } from 'react-native'
+import { AppState, Linking, Platform } from 'react-native'
 import * as Notifications from 'expo-notifications'
+import { AndroidImportance } from 'expo-notifications'
 import { router } from 'expo-router'
-import { decideApproval, getState, lowStock, me, readyToDeliver, useStore, type State } from '@resto/core'
+import { currentUser, decideApproval, getState, lowStock, me, readyToDeliver, useStore, type State, type User } from '@resto/core'
 import { viewsFor } from './session'
+import { toast } from '@/components/overlay'
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
@@ -28,23 +30,62 @@ function snap(s: State): Snap {
 
 const added = (a: Set<string>, b: Set<string>) => [...b].filter((x) => !a.has(x))
 
+type UserSnap = { ready: Set<string>; called: Set<string>; confirmed: Set<string>; points: Set<string>; offers: Set<string> }
+
+function userSnap(s: State, u: User): UserSnap {
+  const tabs = s.tabs.filter((t) => t.userId === u.id)
+  return {
+    ready: new Set(tabs.flatMap((t) => t.lines.filter((l) => l.state === 'ready').map((l) => l.id))),
+    called: new Set(s.waitlist.filter((w) => w.userId === u.id && w.status === 'notified').map((w) => w.id)),
+    confirmed: new Set(s.bookings.filter((b) => b.userId === u.id && b.status === 'confirmed').map((b) => b.id)),
+    points: new Set(u.ledger.filter((e) => e.points > 0).map((e) => e.id)),
+    offers: new Set(u.offers.map((o) => o.id)),
+  }
+}
+
+const CHANNEL = 'default'
+
 export async function askPermission() {
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Puzzles', importance: AndroidImportance.HIGH }).catch(() => {})
+  }
   const cur = await Notifications.getPermissionsAsync()
   if (cur.granted) return true
+  if (!cur.canAskAgain) return false
   const r = await Notifications.requestPermissionsAsync()
   return r.granted
 }
 
+export async function pushAllowed() {
+  if (await askPermission().catch(() => false)) return true
+  toast('Notifications are off for Puzzles in your phone settings.', { tone: 'danger', action: 'Open settings', onAction: () => Linking.openSettings().catch(() => {}) })
+  return false
+}
+
 function send(title: string, body: string, data: Record<string, string> = {}, category?: string) {
-  Notifications.scheduleNotificationAsync({ content: { title, body, data, categoryIdentifier: category }, trigger: null }).catch(() => {})
+  Notifications.scheduleNotificationAsync({ content: { title, body, data, categoryIdentifier: category }, trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null }).catch(() => {})
+}
+
+function handle(r: Notifications.NotificationResponse, staff: boolean) {
+  const data = (r.notification.request.content.data ?? {}) as Record<string, string>
+  if (staff && data.approval && (r.actionIdentifier === 'approve' || r.actionIdentifier === 'reject')) {
+    decideApproval(data.approval, r.actionIdentifier === 'approve', 'Decided from a notification')
+    return
+  }
+  if (data.href) router.push(data.href as never)
 }
 
 export function useNotifications() {
   const s = useStore()
   const prev = useRef<Snap | null>(null)
+  const prevUser = useRef<UserSnap | null>(null)
   const person = me(s)
+  const user = currentUser(s)
+  const pid = person?.id
+  const uid = user?.id
+  const signed = !!(pid || uid)
   useEffect(() => {
-    if (!person) return
+    if (!pid) return
     askPermission().catch(() => {})
     if (Platform.OS !== 'web') {
       Notifications.setNotificationCategoryAsync(APPROVAL, [
@@ -52,16 +93,39 @@ export function useNotifications() {
         { identifier: 'reject', buttonTitle: 'Reject', options: { opensAppToForeground: false, isDestructive: true } },
       ]).catch(() => {})
     }
+  }, [pid])
+  useEffect(() => {
+    if (!signed) return
+    const staff = !!pid
+    const cold = Notifications.getLastNotificationResponse()
+    if (cold) {
+      Notifications.clearLastNotificationResponse()
+      setTimeout(() => handle(cold, staff), 0)
+    }
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {
-      const data = r.notification.request.content.data as Record<string, string>
-      if (data.approval && (r.actionIdentifier === 'approve' || r.actionIdentifier === 'reject')) {
-        decideApproval(data.approval, r.actionIdentifier === 'approve', 'Decided from a notification')
-        return
-      }
-      if (data.href) router.push(data.href as never)
+      Notifications.clearLastNotificationResponse()
+      handle(r, staff)
     })
     return () => sub.remove()
-  }, [person?.id])
+  }, [signed, pid])
+  useEffect(() => {
+    if (!user) {
+      prevUser.current = null
+      return
+    }
+    const next = userSnap(s, user)
+    const was = prevUser.current
+    prevUser.current = next
+    if (!was || AppState.currentState === 'active') return
+    if (user.push.orders && added(was.ready, next.ready).length) send('Your food is ready', 'Collect it at the counter, or it is on its way to your table.', { href: '/user/orders' })
+    if (user.push.bookings && added(was.called, next.called).length) send('Your table is ready', 'Come to the host stand now.', { href: '/user/visit' })
+    if (user.push.bookings && added(was.confirmed, next.confirmed).length) send('Booking confirmed', 'See you soon at Puzzles.', { href: '/user/visit' })
+    if (user.push.offers) {
+      const pts = added(was.points, next.points).map((id) => user.ledger.find((e) => e.id === id)?.points ?? 0).reduce((a, b) => a + b, 0)
+      if (pts) send(`+${pts} points`, `You now have ${user.points} points.`, { href: '/user/rewards' })
+      if (added(was.offers, next.offers).length) send('A new offer', 'Open your offers to see it.', { href: '/user/offers' })
+    }
+  }, [s, user])
   useEffect(() => {
     const next = snap(s)
     const was = prev.current

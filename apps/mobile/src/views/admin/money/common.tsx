@@ -8,7 +8,7 @@ export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).p
 
 export const inDays = (n: number) => ymd(new Date(Date.now() + n * 86_400_000))
 
-export const validDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T12:00`).getTime())
+export const validDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(new Date(`${v}T12:00`).getTime()) && ymd(new Date(`${v}T12:00`)) === v
 
 export const digits = (v: string) => v.replace(/[^0-9]/g, '')
 

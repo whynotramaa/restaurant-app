@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
-import { Download, RotateCcw, Save } from 'lucide-react-native'
+import { Download, RotateCcw, Save } from '@/components/icons'
 import { getState, resetDemo, updateSettings, type Settings } from '@resto/core'
 import { Banner, Button, Card, ConfirmSheet, Field, Input, Screen, Segmented, Select, T, toast } from '@/components'
 import { OwnerOnly } from '@/components/admin'
 import { useMe } from '@/lib/session'
-import { haptic } from '@/lib/hooks'
+import { useChanged } from '@/lib/hooks'
 
 const nums = (st: Settings) => ({ sc: String(st.serviceChargeBps / 100), disc: String(st.discountLimitBps / 100), att: String(st.attemptLimit), rem: String(st.payableReminderDays), pts: String(st.pointsPer100) })
 const clean = (t: string) => t.replace(/[^0-9.]/g, '')
+const hhmm = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo))
 
 export default function SettingsPage() {
@@ -18,16 +19,18 @@ export default function SettingsPage() {
   const [f, setF] = useState<Settings>(s.settings)
   const [n, setN] = useState(nums(s.settings))
   const [resetting, setResetting] = useState(false)
-  useEffect(() => {
+  const fresh = useChanged(s.settings)
+  if (fresh) {
     setF(s.settings)
     setN(nums(s.settings))
-  }, [s.settings])
+  }
   if (!owner) return <OwnerOnly title="Settings" />
   const next: Settings = { ...f, serviceChargeBps: Math.round(clamp(Number(n.sc), 0, 25) * 100), discountLimitBps: Math.round(clamp(Number(n.disc), 0, 100) * 100), attemptLimit: clamp(Number(n.att), 3, 10), payableReminderDays: clamp(Number(n.rem), 0, 30), pointsPer100: Math.max(0, Number(n.pts) || 0) }
   const dirty = JSON.stringify(next) !== JSON.stringify(s.settings)
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setF({ ...f, [k]: v })
   const sym = f.currency === 'INR' ? '₹' : 'रू'
-  const valid = !!f.restaurant.trim() && !!f.outlet.trim()
+  const hoursOk = hhmm(f.opensAt) && hhmm(f.closesAt) && f.opensAt < f.closesAt
+  const valid = !!f.restaurant.trim() && !!f.outlet.trim() && hoursOk
 
   const exportAll = async () => {
     try {
@@ -60,7 +63,6 @@ export default function SettingsPage() {
               block
               onPress={() => {
                 updateSettings(next)
-                haptic.success()
                 toast('Settings saved. Every screen picks them up now.')
               }}
             />
@@ -88,12 +90,12 @@ export default function SettingsPage() {
           </Field>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <View style={{ flex: 1 }}>
-              <Field label="Opens at" help="24-hour, like 09:00">
+              <Field label="Opens at" help="24-hour, like 09:00" error={hhmm(f.opensAt) ? undefined : 'Use 24-hour time, like 09:00.'}>
                 <Input value={f.opensAt} onChangeText={(t) => set('opensAt', t)} placeholder="09:00" keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel="Opens at" />
               </Field>
             </View>
             <View style={{ flex: 1 }}>
-              <Field label="Closes at" help="24-hour, like 22:00">
+              <Field label="Closes at" help="24-hour, like 22:00" error={!hhmm(f.closesAt) ? 'Use 24-hour time, like 22:00.' : hhmm(f.opensAt) && f.closesAt <= f.opensAt ? 'Closing must be after opening.' : undefined}>
                 <Input value={f.closesAt} onChangeText={(t) => set('closesAt', t)} placeholder="22:00" keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel="Closes at" />
               </Field>
             </View>

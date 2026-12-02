@@ -1,13 +1,18 @@
-import { useRef, useState } from 'react'
-import { TextInput, View } from 'react-native'
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { ScrollView, TextInput, View } from 'react-native'
+import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown, FadeOutUp, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Redirect, router } from 'expo-router'
-import { Mail } from 'lucide-react-native'
-import { canSignIn, signIn } from '@resto/core'
-import { fonts, radius, touch, type } from '@resto/tokens'
+import { ArrowLeft, ArrowRight, MailOpen } from '@/components/icons'
+import { canSignIn, setApiToken, signIn, userSignIn } from '@resto/core'
+import { fonts, radius } from '@resto/tokens'
 import { useTheme } from '@/theme'
-import { Banner, BrandMark, Button, Field, Input, Pattern, Screen, T } from '@/components'
-import { haptic } from '@/lib/hooks'
-import { pathFor, useMe, viewsFor } from '@/lib/session'
+import { Scribble } from '@/components/brand'
+import { Banner, BrandMark, Button, Field, Food, IconButton, Input, T } from '@/components'
+import { easeOut, useEnter, useShake } from '@/views/intro/stage'
+import { alpha, useKeyboardScroll } from '@/lib/hooks'
+import { askPermission } from '@/lib/notify'
+import { pathFor, useMe, useUser, viewsFor } from '@/lib/session'
 
 const API = process.env.EXPO_PUBLIC_API_URL
 const EMPTY = ['', '', '', '', '', '']
@@ -18,6 +23,7 @@ const post = (path: string, body: object) =>
 
 export default function SignIn() {
   const { s, person, views } = useMe()
+  const { user } = useUser()
   const { c } = useTheme()
   const [step, setStep] = useState<'email' | 'code'>('email')
   const [email, setEmail] = useState('')
@@ -26,14 +32,25 @@ export default function SignIn() {
   const [token, setToken] = useState('')
   const [demo, setDemo] = useState(false)
   const [busy, setBusy] = useState(false)
-  const cells = useRef<(TextInput | null)[]>([])
-  const signing = useRef(false)
+  const cells = useRef<(ComponentRef<typeof TextInput> | null)[]>([])
+  const [focused, setFocused] = useState(-1)
+  const [signedIn] = useState(() => !!((person && views.length) || user))
+  const insets = useSafeAreaInsets()
+  const { kb, ref: scrollRef, onScroll } = useKeyboardScroll()
+  const [shakeStyle, shake] = useShake()
+  const head = useEnter(0)
+  const hero = useEnter(80)
+  const copy = useEnter(180)
+  const form = useEnter(260)
 
-  if (person && views.length && !signing.current) return <Redirect href="/" />
+  if (signedIn) return <Redirect href="/" />
+
+  const isStaff = (value: string) => s.people.some((p) => p.email.toLowerCase() === value.trim().toLowerCase())
 
   const sendCode = async (value = email) => {
+    if (!/^\S+@\S+\.\S+$/.test(value.trim())) return setError('Enter an email address like name@example.com.')
     const r = canSignIn(s, value, { staff: true })
-    if (!r.ok) return setError(r.reason)
+    if (!r.ok && isStaff(value)) return setError(r.reason)
     setError('')
     setBusy(true)
     const res = await post('/api/otp/send', { email: value })
@@ -55,6 +72,7 @@ export default function SignIn() {
     if (demo) {
       if (value !== '563051') {
         setBusy(false)
+        shake()
         return setError('That code does not match. Check the latest email, or send a new code.')
       }
     } else {
@@ -62,17 +80,23 @@ export default function SignIn() {
       const data = res ? await res.json().catch(() => ({})) : {}
       if (!res?.ok || data.email !== email.trim().toLowerCase()) {
         setBusy(false)
+        shake()
         return setError(data.error ?? 'Could not check the code. Try again.')
       }
+      setApiToken(data.session)
+    }
+    if (!isStaff(email)) {
+      const { user } = userSignIn(email)
+      router.replace(user.onboarded ? '/user' : '/onboarding')
+      return
     }
     const r = canSignIn(s, email, { staff: true })
     if (!r.ok) {
       setBusy(false)
       return setError(r.reason)
     }
-    haptic.success()
-    signing.current = true
     signIn(r.person.id)
+    askPermission().catch(() => false)
     const v = viewsFor(r.person.roles)
     if (v.length === 1) router.replace(pathFor(v[0]!))
     else router.replace('/switch')
@@ -84,7 +108,8 @@ export default function SignIn() {
     if (d.length > 1) {
       const next = d.slice(0, 6).split('').concat(EMPTY).slice(0, 6)
       setCode(next)
-      cells.current[Math.min(d.length, 5)]?.focus()
+      if (d.length >= 6) cells.current[i]?.blur()
+      else cells.current[Math.min(d.length, 5)]?.focus()
       verify(next)
       return
     }
@@ -93,123 +118,144 @@ export default function SignIn() {
     setCode(next)
     setError('')
     if (d && i < 5) cells.current[i + 1]?.focus()
+    if (d && next.every(Boolean)) cells.current[i]?.blur()
     verify(next)
   }
 
-  return (
-    <Screen>
-      <View style={{ borderRadius: radius.md, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, padding: 24, gap: 32, overflow: 'hidden' }}>
-        <Pattern />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <BrandMark name={s.settings.restaurant} />
-          <T v="cardTitle">{s.settings.restaurant}</T>
-        </View>
-        <View style={{ gap: 8 }}>
-          <T v="headline">Good evening. The floor is filling up.</T>
-          <T v="body" c="ink-muted">The app opens for everyone Puzzles has invited, from the kitchen and floor staff to the admins and the owner.</T>
-        </View>
-      </View>
+  const back = () => {
+    setStep('email')
+    setError('')
+    setCode(EMPTY)
+  }
 
-      {step === 'email' ? (
-        <View style={{ gap: 24 }}>
-          <View style={{ gap: 8 }}>
-            <T v="headline" accessibilityRole="header">Sign in</T>
-            <T v="body" c="ink-muted">We email a six-digit code. No password to remember.</T>
-          </View>
-          <Field label="Work email" error={error || undefined}>
-            <Input
-              value={email}
-              onChangeText={(v) => {
-                setEmail(v)
-                setError('')
-              }}
-              invalid={!!error}
-              placeholder="you@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              returnKeyType="send"
-              onSubmitEditing={() => sendCode()}
-              accessibilityLabel="Work email"
-            />
-          </Field>
-          <Button block variant="primary" size="lg" label="Email me a code" loading={busy} icon={(p) => <Mail {...p} />} onPress={() => sendCode()} />
-        </View>
-      ) : (
-        <View style={{ gap: 24 }}>
-          <View style={{ gap: 8 }}>
-            <T v="headline" accessibilityRole="header">Check your email</T>
-            <T v="body" c="ink-muted">
-              We sent a code to <T v="body">{mask(email)}</T>. It works for 10 minutes.
-            </T>
-          </View>
-          {demo && <Banner tone="accent" body="Local preview, so no email goes out. Use 563051." />}
-          <View style={{ gap: 8 }}>
-            <T v="statLabel" c="ink-muted">Six-digit code</T>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              {code.map((d, i) => (
-                <TextInput
-                  key={i}
-                  ref={(el) => {
-                    cells.current[i] = el
-                  }}
-                  value={d}
-                  onChangeText={(v) => setDigit(i, v)}
-                  onKeyPress={(e) => {
-                    if (e.nativeEvent.key === 'Backspace' && !code[i] && i > 0) {
-                      const next = [...code]
-                      next[i - 1] = ''
-                      setCode(next)
-                      cells.current[i - 1]?.focus()
-                    }
-                  }}
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  selectTextOnFocus
-                  textContentType={i === 0 ? 'oneTimeCode' : 'none'}
-                  autoComplete={i === 0 ? 'one-time-code' : 'off'}
-                  accessibilityLabel={`Digit ${i + 1}`}
-                  selectionColor={c.accent}
-                  style={{
-                    flex: 1,
-                    height: touch.staff,
-                    textAlign: 'center',
-                    color: c.ink,
-                    fontFamily: fonts.medium,
-                    fontSize: type.numeric.fontSize,
-                    fontVariant: ['tabular-nums'],
-                    backgroundColor: c['surface-2'],
-                    borderRadius: radius.sm,
-                    borderWidth: 1,
-                    borderColor: error ? c.danger : c['line-strong'],
-                    padding: 0,
-                  }}
-                />
-              ))}
-            </View>
-            {error ? (
-              <T v="caption" c="danger" accessibilityRole="alert">
-                {error}
-              </T>
-            ) : null}
-          </View>
-          <Button block variant="primary" size="lg" label="Sign in" loading={busy} disabled={code.join('').length < 6} onPress={() => verify(code)} />
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Button
-              variant="ghost"
-              size="sm"
-              label="Use a different email"
-              onPress={() => {
-                setStep('email')
-                setError('')
-              }}
-            />
-            <Button variant="ghost" size="sm" label="Send a new code" onPress={() => sendCode()} />
-          </View>
-        </View>
-      )}
-    </Screen>
+  return (
+    <View style={{ flex: 1, backgroundColor: c.canvas }}>
+      <Scribble />
+      <View style={{ flex: 1, paddingBottom: kb }}>
+        <ScrollView ref={scrollRef} onScroll={onScroll} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 16, paddingBottom: kb ? 16 : insets.bottom + 24, paddingHorizontal: 24 }}>
+          <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 48 }, head]}>
+            {step === 'code' ? (
+              <IconButton icon={(p) => <ArrowLeft {...p} />} label="Use a different email" onPress={back} />
+            ) : (
+              <>
+                <BrandMark size={28} />
+                <T v="cardTitle">{s.settings.restaurant}</T>
+              </>
+            )}
+          </Animated.View>
+
+          <Animated.View style={[{ flex: 1, minHeight: kb ? 24 : 200, alignItems: 'center', justifyContent: 'center' }, hero]}>
+            {kb ? null : step === 'email' ? (
+              <Animated.View key="trio" entering={FadeIn.duration(400)} exiting={FadeOut.duration(160)} style={{ width: 260, height: 180, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ position: 'absolute', left: 0, top: 44 }}><View style={{ transform: [{ rotate: '-12deg' }] }}><Food name="Chicken steam momo" size={112} /></View></View>
+                <View style={{ position: 'absolute', right: 0, top: 52 }}><View style={{ transform: [{ rotate: '10deg' }] }}><Food name="Thakali khana set, veg" size={108} /></View></View>
+                <View style={{ zIndex: 2 }}><Food name="Masala chiya" size={148} /></View>
+              </Animated.View>
+            ) : (
+              <Animated.View key="mail" entering={FadeIn.duration(240)} exiting={FadeOut.duration(160)} style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: c['accent-soft'], alignItems: 'center', justifyContent: 'center' }}>
+                <MailOpen size={52} color={c['accent-ink']} strokeWidth={1.6} />
+              </Animated.View>
+            )}
+          </Animated.View>
+
+          {step === 'email' ? (
+            <Animated.View key="email" entering={FadeInDown.duration(360).easing(easeOut)} exiting={FadeOutUp.duration(160)} style={{ gap: 24 }}>
+              <Animated.View style={[{ gap: 10 }, copy]}>
+                <T v="headline" accessibilityRole="header" style={{ fontSize: 40, lineHeight: 44, letterSpacing: -0.8 }}>Sign in or join.</T>
+                <T v="body" c="ink-muted">We email you a six-digit code, so there is no password to remember. Staff sign in here too.</T>
+              </Animated.View>
+              <Animated.View style={[{ gap: 12 }, form]}>
+                <Field label="Email" error={error || undefined}>
+                  <Input
+                    value={email}
+                    onChangeText={(v) => {
+                      setEmail(v)
+                      setError('')
+                    }}
+                    invalid={!!error}
+                    placeholder="you@example.com"
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="email"
+                    textContentType="emailAddress"
+                    returnKeyType="send"
+                    onSubmitEditing={() => sendCode()}
+                    accessibilityLabel="Email"
+                  />
+                </Field>
+                <Button block variant="primary" label="Email me a code" loading={busy} icon={(p) => <ArrowRight {...p} />} onPress={() => sendCode()} />
+              </Animated.View>
+            </Animated.View>
+          ) : (
+            <Animated.View key="code" entering={FadeInDown.duration(360).easing(easeOut)} exiting={FadeOutDown.duration(160)} style={{ gap: 24 }}>
+              <View style={{ gap: 10 }}>
+                <T v="headline" accessibilityRole="header" style={{ fontSize: 40, lineHeight: 44, letterSpacing: -0.8 }}>Check your email.</T>
+                <T v="body" c="ink-muted">
+                  We sent a code to <T v="body">{mask(email)}</T>. It works for 10 minutes.
+                </T>
+              </View>
+              {demo && <Banner tone="accent" body="Local preview, so no email goes out. Use 563051." />}
+              <View style={{ gap: 10 }}>
+                <Animated.View style={[{ flexDirection: 'row', gap: 8 }, shakeStyle]}>
+                  {code.map((d, i) => (
+                    <Cell key={i} filled={!!d} error={!!error} active={focused === i}>
+                      <TextInput
+                        ref={(el) => {
+                          cells.current[i] = el
+                        }}
+                        value={d}
+                        onChangeText={(v) => setDigit(i, v)}
+                        onFocus={() => setFocused(i)}
+                        onBlur={() => setFocused((f) => (f === i ? -1 : f))}
+                        onKeyPress={(e) => {
+                          if (e.nativeEvent.key === 'Backspace' && !code[i] && i > 0) {
+                            const next = [...code]
+                            next[i - 1] = ''
+                            setCode(next)
+                            cells.current[i - 1]?.focus()
+                          }
+                        }}
+                        keyboardType="number-pad"
+                        maxLength={6}
+                        textContentType={i === 0 ? 'oneTimeCode' : 'none'}
+                        autoComplete={i === 0 ? 'one-time-code' : 'off'}
+                        accessibilityLabel={`Digit ${i + 1}`}
+                        selectionColor={alpha(c.accent, 0.25)}
+                        cursorColor={c.accent}
+                        style={{ flex: 1, textAlign: 'center', color: c.ink, fontFamily: fonts.medium, fontSize: 32, fontVariant: ['tabular-nums'], padding: 0 }}
+                      />
+                    </Cell>
+                  ))}
+                </Animated.View>
+                {error ? (
+                  <Animated.View entering={FadeInDown.duration(200).easing(easeOut)}>
+                    <T v="caption" c="danger" accessibilityRole="alert">{error}</T>
+                  </Animated.View>
+                ) : null}
+              </View>
+              <Button block variant="primary" label="Sign in" loading={busy} disabled={code.join('').length < 6} onPress={() => verify(code)} />
+              <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
+                <Button variant="ghost" size="sm" label="Send a new code" onPress={() => sendCode()} />
+              </View>
+            </Animated.View>
+          )}
+        </ScrollView>
+      </View>
+    </View>
+  )
+}
+
+function Cell({ filled, error, active, children }: { filled: boolean; error: boolean; active: boolean; children: ReactNode }) {
+  const { c } = useTheme()
+  const t = useSharedValue(filled ? 1 : 0)
+  useEffect(() => {
+    t.set(filled ? withSequence(withTiming(1.08, { duration: 90, easing: easeOut }), withTiming(1, { duration: 160, easing: easeOut })) : withTiming(1, { duration: 120 }))
+  }, [filled, t])
+  const a = useAnimatedStyle(() => ({ transform: [{ translateY: active ? -2 : 0 }, { scale: t.value || 1 }] }))
+  return (
+    <Animated.View style={[{ flex: 1, height: 64, borderRadius: radius.sm, borderCurve: 'continuous', backgroundColor: error ? c['danger-soft'] : c.surface, borderWidth: error ? 2 : active ? 1.5 : 1, borderColor: error ? c.danger : active ? c.accent : c['line-strong'], boxShadow: active && !error ? `0 0 0 4px ${c['accent-soft']}` : undefined, flexDirection: 'row' }, a]}>
+      {children}
+    </Animated.View>
   )
 }

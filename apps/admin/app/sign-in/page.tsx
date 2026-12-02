@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Mail, Info, CircleAlert } from 'lucide-react'
-import { useStore, canSignIn, signIn, me } from '@resto/core'
+import { useStore, canSignIn, setApiToken, signIn, me } from '@resto/core'
 import { Button } from '@/components/ui'
 import { Pattern } from '@/components/pattern'
 import { BrandMark } from '@/components/brand'
@@ -65,6 +65,7 @@ export default function SignIn() {
         setBusy(false)
         return setError(data.error ?? 'Could not check the code. Try again.')
       }
+      setApiToken(data.session)
     }
     const r = canSignIn(s, email)
     if (!r.ok) {

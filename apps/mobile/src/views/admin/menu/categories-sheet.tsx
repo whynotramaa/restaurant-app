@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react-native'
+import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from '@/components/icons'
 import { newId } from '@resto/domain'
 import { moveCategory, upsertCategory, useStore, type Category } from '@resto/core'
 import { Button, Field, IconButton, Input, Sheet, T, toast } from '@/components'
 import { useTheme } from '@/theme'
+import { useChanged } from '@/lib/hooks'
 
 export function CategoriesSheet({ open, onClose, onDelete }: { open: boolean; onClose: () => void; onDelete: (c: Category) => void }) {
   const s = useStore()
@@ -12,10 +13,10 @@ export function CategoriesSheet({ open, onClose, onDelete }: { open: boolean; on
   const cats = [...s.categories].sort((a, b) => a.order - b.order)
   const [edit, setEdit] = useState<Category | null>(null)
   const [name, setName] = useState('')
-  useEffect(() => {
-    if (!open) setEdit(null)
-  }, [open])
-  useEffect(() => setName(edit?.name ?? ''), [edit])
+  const opened = useChanged(open)
+  if (opened && !open) setEdit(null)
+  const editing = useChanged(edit)
+  if (editing) setName(edit?.name ?? '')
   const isNew = !!edit && !s.categories.some((x) => x.id === edit.id)
   return (
     <Sheet open={open} onClose={onClose} title={edit ? (isNew ? 'Add a category' : 'Rename category') : 'Categories'} sub={edit ? undefined : 'Order here is the order guests see.'}>

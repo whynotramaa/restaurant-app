@@ -1,16 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { addPayable, CATS, methodLabel, money, paidOf, payPayable, symbolFor, toPaisa, toRupees, useStore, type Payable, type PayableCategory } from '@resto/core'
 import { Button, Chip, Field, Input, MoneyInput, Select, Segmented, Sheet, toast } from '@/components'
 import { Actions, DateInput, inDays, validDate } from './common'
-import { haptic } from '@/lib/hooks'
+import { useChanged } from '@/lib/hooks'
 
 export function AddPayable({ open, onClose }: { open: boolean; onClose: () => void }) {
   const s = useStore()
   const blank = { vendor: '', category: 'utilities' as PayableCategory, description: '', amount: '', due: inDays(7) }
   const [f, setF] = useState(blank)
-  useEffect(() => {
+  const fresh = useChanged(open)
+  if (fresh) {
     if (open) setF({ ...blank, due: inDays(7) })
-  }, [open])
+  }
   const vendors = [...new Set(s.payables.map((p) => p.vendor))].filter((v) => v.toLowerCase().includes(f.vendor.toLowerCase()) && v !== f.vendor).slice(0, 5)
   const amt = toPaisa(f.amount || 0)
   const ok = f.vendor.trim() && f.description.trim() && amt > 0 && validDate(f.due)
@@ -28,7 +29,6 @@ export function AddPayable({ open, onClose }: { open: boolean; onClose: () => vo
           disabled={!ok}
           onPress={() => {
             addPayable({ vendor: f.vendor.trim(), category: f.category, description: f.description.trim(), amount: amt, dueAt: new Date(`${f.due}T17:00`).toISOString() })
-            haptic.success()
             toast(`${f.vendor.trim()} added to To pay.`)
             onClose()
           }}
@@ -67,13 +67,14 @@ export function PaySheet({ p, onClose }: { p: Payable | null; onClose: () => voi
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<'bank' | 'cash' | 'qr'>('bank')
   const [ref, setRef] = useState('')
-  useEffect(() => {
+  const fresh = useChanged(p?.id)
+  if (fresh) {
     if (p) {
       setAmount(String(toRupees(left)))
       setMethod('bank')
       setRef('')
     }
-  }, [p?.id])
+  }
   const amt = toPaisa(amount || 0)
   return (
     <Sheet
@@ -90,7 +91,6 @@ export function PaySheet({ p, onClose }: { p: Payable | null; onClose: () => voi
           onPress={() => {
             if (!p) return
             payPayable(p.id, amt, method, ref.trim() || undefined)
-            haptic.success()
             toast(amt >= left ? `${p.vendor} paid in full.` : `${money(s, amt)} paid. ${money(s, left - amt)} left.`)
             onClose()
           }}

@@ -88,7 +88,7 @@ export default function Bookings() {
                       </td>
                       <td className="is-actions">
                         {b.status === 'requested' && (
-                          <Button size="xs" icon={<Check />} onClick={() => { setBookingStatus(b.id, 'confirmed'); toast(`Booking for ${b.name} confirmed. They get an email.`) }}>
+                          <Button size="xs" icon={<Check />} onClick={() => { setBookingStatus(b.id, 'confirmed'); toast(`Booking for ${b.name} confirmed.`) }}>
                             Confirm
                           </Button>
                         )}
@@ -98,12 +98,12 @@ export default function Bookings() {
                           </Button>
                         )}
                         {['requested', 'confirmed'].includes(b.status) && (
-                          <Button size="xs" variant="ghost" onClick={() => { setBookingStatus(b.id, 'cancelled'); toast('Booking cancelled.') }}>
+                          <Button size="xs" variant="ghost" onClick={() => { const prev = b.status; setBookingStatus(b.id, 'cancelled'); toast(`Booking for ${b.name} cancelled.`, { action: 'Undo', onAction: () => setBookingStatus(b.id, prev) }) }}>
                             Cancel
                           </Button>
                         )}
                         {b.status === 'confirmed' && view === 'today' && (
-                          <Button size="xs" variant="ghost" onClick={() => { setBookingStatus(b.id, 'no_show'); toast(`${b.name} marked as a no-show.`) }}>
+                          <Button size="xs" variant="ghost" onClick={() => { const prev = b.status; setBookingStatus(b.id, 'no_show'); toast(`${b.name} marked as a no-show.`, { action: 'Undo', onAction: () => setBookingStatus(b.id, prev) }) }}>
                             No-show
                           </Button>
                         )}
@@ -140,7 +140,7 @@ export default function Bookings() {
                     <Button size="xs" onClick={() => { setWaitStatus(w.id, 'seated'); toast(`${w.name} seated.`) }}>
                       Seated
                     </Button>
-                    <Button size="xs" variant="ghost" onClick={() => setWaitStatus(w.id, 'left')}>
+                    <Button size="xs" variant="ghost" onClick={() => { const prev = w.status; setWaitStatus(w.id, 'left'); toast(`${w.name} left the waitlist.`, { action: 'Undo', onAction: () => setWaitStatus(w.id, prev) }) }}>
                       Left
                     </Button>
                   </div>

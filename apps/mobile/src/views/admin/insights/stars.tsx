@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { Star } from 'lucide-react-native'
+import { Star } from '@/components/icons'
 import { useTheme } from '@/theme'
 
 export function Stars({ n }: { n: number }) {

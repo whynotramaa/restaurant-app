@@ -3,7 +3,7 @@ import * as Sharing from 'expo-sharing'
 import { toast } from '@/components/overlay'
 
 const cell = (v: string | number | boolean) => {
-  const t = String(v)
+  const t = typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v)
   return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
 }
 

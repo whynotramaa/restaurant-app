@@ -740,9 +740,9 @@ Staff surfaces prioritize legibility at distance and speed under load over decor
 ## 15. Will Not Be
 
 - No in-house delivery fleet or rider management
-- No stored-value cash wallet held on behalf of guests
+- No live stored-value wallet yet. The user view shows the wallet as "coming soon" (see `plan.md`)
 - No cross-tenant guest network or shared guest identity across restaurants
-- No separate store-listed native guest app per restaurant
+- No separate store-listed native app per restaurant. Users get a view inside the one mobile app (see `plan.md`)
 - No marketplace or discovery listing of restaurants
 - No deletion or silent editing of paid bills, voids or audit events
 - No guest ordering on tables without an active session

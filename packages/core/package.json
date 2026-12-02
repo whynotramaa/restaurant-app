@@ -3,11 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./art": "./src/art.ts"
+  },
   "dependencies": {
-    "@resto/domain": "workspace:*"
+    "@resto/domain": "workspace:*",
+    "immer": "^11.2.14"
   },
   "peerDependencies": {
     "react": "*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0"
   }
 }

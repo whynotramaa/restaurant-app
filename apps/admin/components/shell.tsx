@@ -4,14 +4,13 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  LayoutDashboard, ShieldCheck, Armchair, ClipboardList, Receipt, CalendarDays, Wallet, Landmark, ArrowUpRight, HandCoins, UtensilsCrossed, Package, Truck, ChartColumn, Star, Users, ScrollText, Settings, Search, Sun, Moon, Bell, PanelLeftClose, PanelLeftOpen, Menu as MenuIcon, LogOut, Plus, ArrowRight,
+  LayoutDashboard, ShieldCheck, Armchair, ClipboardList, Receipt, CalendarDays, Wallet, Landmark, ArrowUpRight, HandCoins, UtensilsCrossed, Package, Truck, ChartColumn, Star, Users, ScrollText, Settings, Search, Sun, Moon, Bell, PanelLeftClose, PanelLeftOpen, Menu as MenuIcon, LogOut, Plus, ArrowRight, Megaphone, PartyPopper, Sparkles,
 } from 'lucide-react'
-import { useStore, me, isOwner, signOut, lowStock, paidOf, dueStatus, markNotice, markAllNotices, roleLabel } from '@resto/core'
-import { fmtDateLong, fmtTime, since } from '@resto/core'
+import { useStore, me, isOwner, signOut, lowStock, paidOf, dueStatus, markNotice, markAllNotices, roleLabel, fmtDateLong, fmtTime, since, type State } from '@resto/core'
 import { Avatar, Button, ToastHost, Skeleton } from './ui'
 import { BrandMark } from '@/components/brand'
 
-type NavItem = { href: string; label: string; icon: ReactNode; owner?: boolean; count?: (s: ReturnType<typeof useStore>) => number; danger?: boolean }
+type NavItem = { href: string; label: string; icon: ReactNode; owner?: boolean; count?: (s: State) => number; danger?: boolean }
 
 const NAV: { label: string; items: NavItem[] }[] = [
   { label: 'Overview', items: [
@@ -38,6 +37,11 @@ const NAV: { label: string; items: NavItem[] }[] = [
   { label: 'Insights', items: [
     { href: '/reports', label: 'Reports', icon: <ChartColumn /> },
     { href: '/guests', label: 'Guests', icon: <Star /> },
+  ] },
+  { label: 'Users', items: [
+    { href: '/campaigns', label: 'Campaigns', icon: <Megaphone /> },
+    { href: '/events', label: 'Events', icon: <PartyPopper /> },
+    { href: '/loyalty', label: 'Loyalty', icon: <Sparkles />, owner: true },
   ] },
   { label: 'Admin', items: [
     { href: '/people', label: 'People', icon: <Users />, owner: true },
@@ -117,6 +121,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         setCmd(true)
       }
       if (e.key === '[' && !typing(e)) toggleCollapsed()
+      if (e.key === 'Escape') setMobile(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -327,6 +332,9 @@ function CommandMenu({ open, onClose, items }: { open: boolean; onClose: () => v
     }
     if (!open && d.open) d.close()
   }, [open])
+  useEffect(() => {
+    document.getElementById(`cmd-${sel}`)?.scrollIntoView({ block: 'nearest' })
+  }, [sel])
   const go = (href: string) => {
     onClose()
     router.push(href)
@@ -388,7 +396,7 @@ function CommandMenu({ open, onClose, items }: { open: boolean; onClose: () => v
         <span><kbd className="a-kbd">↑</kbd><kbd className="a-kbd">↓</kbd> Move</span>
         <span><kbd className="a-kbd">↵</kbd> Open</span>
         <span className="a-grow" />
-        <span>{list.length} results</span>
+        <span>{list.length} {list.length === 1 ? 'result' : 'results'}</span>
       </div>
     </dialog>
   )

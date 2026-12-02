@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
-import { Download, ScrollText } from 'lucide-react-native'
+import { Download, ScrollText } from '@/components/icons'
 import { fmtDateTime, roleLabel } from '@resto/core'
 import { ActionTag, Button, Empty, Field, Input, ListCard, Screen, SearchInput, Select, T } from '@/components'
 import { useMe } from '@/lib/session'

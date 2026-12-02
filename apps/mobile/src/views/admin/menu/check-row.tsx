@@ -1,5 +1,5 @@
 import { View } from 'react-native'
-import { Check } from 'lucide-react-native'
+import { Check } from '@/components/icons'
 import { radius, touch } from '@resto/tokens'
 import { useTheme } from '@/theme'
 import { Press, T } from '@/components'

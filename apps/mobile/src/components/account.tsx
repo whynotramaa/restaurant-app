@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { router } from 'expo-router'
-import { Moon, Sun, LogOut } from 'lucide-react-native'
+import { Moon, Sun, LogOut } from '@/components/icons'
 import { roleLabel, signOut } from '@resto/core'
 import { useTheme } from '@/theme'
 import { setView, useMe, viewLabel, pathFor, type View as ViewName } from '@/lib/session'
@@ -57,15 +57,15 @@ export function AccountSheet({ open, onClose }: { open: boolean; onClose: () => 
           label="Theme"
           value={name}
           items={[
-            { value: 'evening', label: 'Evening' },
-            { value: 'daylight', label: 'Daylight' },
+            { value: 'daylight', label: 'Light' },
+            { value: 'evening', label: 'Dark' },
           ]}
           onChange={setName}
         />
       </Field>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {name === 'evening' ? <Moon size={16} color={c['ink-muted']} /> : <Sun size={16} color={c['ink-muted']} />}
-        <T v="caption" c="ink-muted">Evening is the default. Daylight suits bright rooms.</T>
+        <T v="caption" c="ink-muted">Light is the default. Dark suits a dim room or the night shift.</T>
       </View>
     </Sheet>
   )

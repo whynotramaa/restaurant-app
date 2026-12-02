@@ -1,5 +1,7 @@
-import { cleanEmail, validEmail, issue, json } from '../_otp'
+import { cleanEmail, validEmail, issue, json, preflight } from '../_otp'
 import { otpEmail } from '../_email'
+
+export const OPTIONS = preflight
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null)

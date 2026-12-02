@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { collect, methodLabel, money, paidOf, symbolFor, toPaisa, toRupees, upsertCustomer, useStore, type CreditCustomer, type Receivable } from '@resto/core'
 import { Button, Field, Input, MoneyInput, Segmented, Sheet, toast } from '@/components'
-import { haptic } from '@/lib/hooks'
+import { useChanged } from '@/lib/hooks'
 
 export function CollectSheet({ r, onClose }: { r: Receivable | null; onClose: () => void }) {
   const s = useStore()
@@ -9,13 +9,14 @@ export function CollectSheet({ r, onClose }: { r: Receivable | null; onClose: ()
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<'bank' | 'cash' | 'qr'>('bank')
   const [ref, setRef] = useState('')
-  useEffect(() => {
+  const fresh = useChanged(r?.id)
+  if (fresh) {
     if (r) {
       setAmount(String(toRupees(left)))
       setMethod('bank')
       setRef('')
     }
-  }, [r?.id])
+  }
   const amt = toPaisa(amount || 0)
   const name = s.customers.find((c) => c.id === r?.customerId)?.name
   return (
@@ -33,7 +34,6 @@ export function CollectSheet({ r, onClose }: { r: Receivable | null; onClose: ()
           onPress={() => {
             if (!r) return
             collect(r.id, amt, method, ref.trim() || undefined)
-            haptic.success()
             toast(`${money(s, amt)} collected from ${name}.`)
             onClose()
           }}
@@ -55,10 +55,11 @@ export function CustomerSheet({ c, onClose }: { c: CreditCustomer | null; onClos
   const s = useStore()
   const [f, setF] = useState<CreditCustomer | null>(c)
   const [limit, setLimit] = useState('')
-  useEffect(() => {
+  const fresh = useChanged(c?.id)
+  if (fresh) {
     setF(c)
     setLimit(c ? String(toRupees(c.limit)) : '')
-  }, [c?.id])
+  }
   const isNew = c && !s.customers.some((x) => x.id === c.id)
   const ok = f && f.name.trim() && /\S+@\S+\.\S+/.test(f.email) && toPaisa(limit || 0) > 0
   return (
@@ -76,7 +77,6 @@ export function CustomerSheet({ c, onClose }: { c: CreditCustomer | null; onClos
           onPress={() => {
             if (!f) return
             upsertCustomer({ ...f, name: f.name.trim(), limit: toPaisa(limit) })
-            haptic.success()
             toast(`${f.name.trim()} saved.`)
             onClose()
           }}

@@ -84,9 +84,9 @@ export function AreaChart({ data, prev, labels = [], height = 240, format, axis 
         <svg width={W} height={height} aria-hidden="true">
           <defs>
             <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stopColor="var(--pop-sky)" stopOpacity=".28" />
-              <stop offset=".7" stopColor="var(--pop-sky)" stopOpacity=".06" />
-              <stop offset="1" stopColor="var(--pop-sky)" stopOpacity="0" />
+              <stop offset="0" stopColor="var(--chart-1)" stopOpacity=".14" />
+              <stop offset=".7" stopColor="var(--chart-1)" stopOpacity=".04" />
+              <stop offset="1" stopColor="var(--chart-1)" stopOpacity="0" />
             </linearGradient>
           </defs>
           {ticks.map((t) => (
@@ -115,13 +115,13 @@ export function AreaChart({ data, prev, labels = [], height = 240, format, axis 
           <div className="a-tip" style={{ left: tipLeft, top: padT, width: tipW }}>
             <span className="a-tip-head">{labels[i]}</span>
             <span className="a-tip-row">
-              <i style={{ background: 'var(--pop-sky)' }} />
+              <i style={{ background: 'var(--chart-1)' }} />
               {curLabel}
               <b>{format(data[i] ?? 0)}</b>
             </span>
             {prev && (
               <span className="a-tip-row">
-                <i style={{ background: 'var(--pop-mint)' }} />
+                <i style={{ background: 'var(--chart-2)' }} />
                 {prevLabel}
                 <b>{format(prev[i] ?? 0)}</b>
               </span>

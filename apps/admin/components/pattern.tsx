@@ -1,4 +1,4 @@
-import { ART } from '@resto/core'
+import { ART } from '@resto/core/art'
 
 const PLACES: [string, number, number, number][] = [
   ['momo', 16, 20, -8],

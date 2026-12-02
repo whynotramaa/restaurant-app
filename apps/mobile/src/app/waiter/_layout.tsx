@@ -1,33 +1,21 @@
-import { fonts, size } from '@resto/tokens'
 import { Redirect, Tabs } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { BellRing, HandPlatter, LayoutGrid } from 'lucide-react-native'
+import { ConciergeBell, HandPlatter, LayoutGrid } from '@/components/icons'
 import { readyToDeliver } from '@resto/core'
 import { useTheme } from '@/theme'
 import { useMe } from '@/lib/session'
+import { BottomBar, tabIcon } from '@/components/tabbar'
 
 export default function WaiterLayout() {
   const { c } = useTheme()
-  const insets = useSafeAreaInsets()
   const { s, person, views } = useMe()
   if (!person || !views.includes('waiter')) return <Redirect href="/" />
   const ready = readyToDeliver(s).length
   const asks = s.tables.filter((t) => t.request && !t.request.acked).length
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        sceneStyle: { backgroundColor: c.canvas },
-        tabBarActiveTintColor: c.accent,
-        tabBarInactiveTintColor: c['ink-muted'],
-        tabBarLabelStyle: { fontFamily: fonts.medium, fontSize: size.sm },
-        tabBarStyle: { backgroundColor: c.canvas, borderTopColor: c.line, borderTopWidth: 1, height: 56 + insets.bottom, paddingBottom: insets.bottom },
-        tabBarBadgeStyle: { backgroundColor: c.accent, color: c['on-accent'], fontFamily: fonts.medium },
-      }}
-    >
-      <Tabs.Screen name="index" options={{ title: 'Deliver', tabBarBadge: ready || undefined, tabBarIcon: ({ color, size }) => <HandPlatter color={color} size={size} /> }} />
-      <Tabs.Screen name="requests" options={{ title: 'Requests', tabBarBadge: asks || undefined, tabBarIcon: ({ color, size }) => <BellRing color={color} size={size} /> }} />
-      <Tabs.Screen name="tables" options={{ title: 'Tables', tabBarIcon: ({ color, size }) => <LayoutGrid color={color} size={size} /> }} />
+    <Tabs tabBar={(p) => <BottomBar {...p} urgent={['requests']} />} screenOptions={{ headerShown: false, animation: 'fade', sceneStyle: { backgroundColor: c.canvas } }}>
+      <Tabs.Screen name="index" options={{ title: 'Deliver', tabBarBadge: ready || undefined, tabBarAccessibilityLabel: ready ? `Deliver, ${ready} ready` : 'Deliver', tabBarIcon: tabIcon(HandPlatter) }} />
+      <Tabs.Screen name="requests" options={{ title: 'Requests', tabBarBadge: asks || undefined, tabBarAccessibilityLabel: asks ? `Requests, ${asks} waiting` : 'Requests', tabBarIcon: tabIcon(ConciergeBell) }} />
+      <Tabs.Screen name="tables" options={{ title: 'Tables', tabBarIcon: tabIcon(LayoutGrid) }} />
     </Tabs>
   )
 }

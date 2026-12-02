@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Check, Download, Gift, Star, Users } from 'lucide-react-native'
-import { fmtDate, giveBonus, resolveFeedback, since, useStore, type Guest } from '@resto/core'
+import { Check, Download, Gift, Star, Users } from '@/components/icons'
+import { fmtDate, giveBonus, resolveFeedback, since, type Guest } from '@resto/core'
 import { Avatar, Button, Empty, Field, Input, ListCard, Pill, Row, Screen, SearchInput, Segmented, Sheet, Stat, Status, T, toast } from '@/components'
 import { useTheme } from '@/theme'
 import { useMe } from '@/lib/session'
 import { useMoney } from '@/lib/money'
-import { haptic } from '@/lib/hooks'
 import { shareCsv } from '@/views/admin/csv'
 import { Kv } from '@/views/admin/insights/kv'
 import { Stars } from '@/views/admin/insights/stars'
@@ -38,7 +37,7 @@ export default function Guests() {
   }
 
   return (
-    <Screen back="More" title="Guests" sub="Guests who signed in with their email on Puzzles' guest pages, their visits, loyalty points and what they told you.">
+    <Screen back="More" title="Guests" sub="Members, visits, points and reviews.">
       {owner ? <Button label="Export guests" icon={(p) => <Download {...p} />} onPress={exportGuests} block /> : null}
       <View style={{ flexDirection: 'row', gap: 12 }}>
         <View style={{ flex: 1 }}>
@@ -94,7 +93,7 @@ export default function Guests() {
                 <T v="caption" c="ink-muted">{`${f.guest} · Table ${f.table} · ${fmtDate(f.at)}`}</T>
                 <T v="body">{`“${f.comment}”`}</T>
                 {bad && !f.resolved ? (
-                  <Button size="sm" label="Mark answered" icon={(p) => <Check {...p} />} onPress={() => { resolveFeedback(f.id); haptic.success(); toast('Marked as answered.') }} />
+                  <Button size="sm" label="Mark answered" icon={(p) => <Check {...p} />} onPress={() => { resolveFeedback(f.id); toast('Marked as answered.') }} />
                 ) : null}
               </View>
             )
@@ -146,7 +145,6 @@ export default function Guests() {
                 onPress={() => {
                   if (!bonus) return
                   giveBonus(bonus.id, Number(points), reason)
-                  haptic.success()
                   toast(`${points} points added for ${bonus.name}.`)
                   setBonus(null)
                 }}

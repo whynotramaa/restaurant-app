@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Landmark, Plus } from 'lucide-react-native'
+import { Check, Landmark, Plus } from '@/components/icons'
 import { closeDay, fmtDateLong, fmtDateTime, money, todayClearance, useStore, type Clearance } from '@resto/core'
 import { Banner, Button, Card, Empty, Row, ListCard, Screen, Section, SlideAction, Status, T, toast } from '@/components'
 import { useTheme } from '@/theme'
@@ -19,7 +19,7 @@ export default function ClearancePage() {
   return (
     <Screen
       back="More"
-      title="Daily clearance"
+      title="Close the day"
       sub="Match what each payment method recorded against what actually arrived: cash counted, card and QR settlements. Closing a day locks its bills."
       footer={
         !day.closed ? (

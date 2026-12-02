@@ -3,7 +3,6 @@ import { View } from 'react-native'
 import { space } from '@resto/tokens'
 import { logWaste, type StockItem } from '@resto/core'
 import { Button, Chip, Field, Input, Select, Sheet, T, toast } from '@/components'
-import { haptic } from '@/lib/hooks'
 
 const REASONS = ['Burnt', 'Dropped', 'Expired', 'Spoiled', 'Other']
 
@@ -18,8 +17,7 @@ export function WasteSheet({ open, onClose, stock }: { open: boolean; onClose: (
   const submit = () => {
     if (!item || !ok) return
     logWaste(item.id, n, reason === 'Other' ? text.trim() : text.trim() ? `${reason}. ${text.trim()}` : reason)
-    haptic.commit()
-    toast(`Waste logged for ${item.name}.`)
+    toast(`${item.name} logged as thrown away.`)
     setId(undefined)
     setQty('')
     setText('')
@@ -27,7 +25,7 @@ export function WasteSheet({ open, onClose, stock }: { open: boolean; onClose: (
     onClose()
   }
   return (
-    <Sheet open={open} onClose={onClose} title="Log waste" footer={<Button label="Log waste" variant="primary" size="lg" block disabled={!ok} onPress={submit} />}>
+    <Sheet open={open} onClose={onClose} title="Thrown away" footer={<Button label="Save" variant="primary" size="lg" block disabled={!ok} onPress={submit} />}>
       <View style={{ gap: space[4] }}>
         <Field label="Stock item">
           <Select label="Stock item" value={id} onChange={setId} options={stock.map((x) => ({ value: x.id, label: x.name, sub: x.unit }))} placeholder="Choose an item" />

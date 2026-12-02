@@ -1,13 +1,13 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { View } from 'react-native'
 import { router, type Href } from 'expo-router'
-import { Ban, Check, Flame } from 'lucide-react-native'
+import { Ban, Check, Flame } from '@/components/icons'
 import { advanceLine, channelLabel, fireCourse, isOwner, mins, serveAllReady, tabTotals, useStore, voidLine } from '@resto/core'
 import type { Line, Tab } from '@resto/core'
 import { Button, Card, ConfirmSheet, IconButton, Press, Status, T, toast } from '@/components'
 import { useTheme } from '@/theme'
 import { useMoney } from '@/lib/money'
-import { haptic } from '@/lib/hooks'
+import { useNow } from '@/lib/hooks'
 import { LINE, REASONS_VOID } from './shared'
 
 function Progress({ t }: { t: Tab }) {
@@ -26,17 +26,19 @@ function Progress({ t }: { t: Tab }) {
   )
 }
 
-export function OrderCard({ t }: { t: Tab }) {
-  const s = useStore()
+export const OrderCard = memo(function OrderCard({ t }: { t: Tab }) {
+  const owner = useStore(isOwner)
+  const settings = useStore((x) => x.settings)
+  const now = useNow()
   const { c } = useTheme()
   const { m } = useMoney()
   const [voiding, setVoiding] = useState<Line | null>(null)
   const held = t.lines.some((l) => l.state === 'held')
   const nextCourse = held ? Math.min(...t.lines.filter((l) => l.state === 'held').map((l) => l.course ?? 2)) : 0
   const ready = t.lines.some((l) => l.state === 'ready')
-  const age = (Date.now() - new Date(t.openedAt).getTime()) / 60_000
+  const age = (now - new Date(t.openedAt).getTime()) / 60_000
   const cooking = !!voiding && ['preparing', 'ready', 'served'].includes(voiding.state)
-  const needsOk = cooking && !isOwner(s)
+  const needsOk = cooking && !owner
   const title = t.tableLabel ? `Table ${t.tableLabel}` : t.name || `Order #${t.no}`
   return (
     <Card style={{ gap: 12 }}>
@@ -66,23 +68,23 @@ export function OrderCard({ t }: { t: Tab }) {
               ) : (
                 status
               )}
-              <IconButton label={`Void ${l.name}`} size={44} tone={c['ink-muted']} icon={(p) => <Ban {...p} />} onPress={() => setVoiding(l)} />
+              <IconButton label={`Remove ${l.name}`} size={44} tone={c['ink-muted']} icon={(p) => <Ban {...p} />} onPress={() => setVoiding(l)} />
             </View>
           )
         })}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <T v="numeric" tabular style={{ flex: 1, minWidth: 80 }}>{m(tabTotals(s, t).total)}</T>
-        {held ? <Button size="sm" label={`Fire course ${nextCourse}`} icon={(p) => <Flame {...p} />} onPress={() => { fireCourse(t.id); haptic.commit(); toast(`Course ${nextCourse} fired.`) }} /> : null}
-        {ready ? <Button size="sm" label="Mark served" icon={(p) => <Check {...p} />} onPress={() => { serveAllReady(t.id); haptic.commit(); toast('Ready dishes marked served.') }} accessibilityLabel={`Serve all ready dishes for ${title}`} /> : null}
+        <T v="numeric" tabular style={{ flex: 1, minWidth: 80 }}>{m(tabTotals({ settings }, t).total)}</T>
+        {held ? <Button size="sm" label="Cook next" icon={(p) => <Flame {...p} />} onPress={() => { fireCourse(t.id); toast(`Round ${nextCourse} sent to the kitchen.`) }} /> : null}
+        {ready ? <Button size="sm" label="Mark served" icon={(p) => <Check {...p} />} onPress={() => { serveAllReady(t.id); toast('Ready dishes marked served.') }} accessibilityLabel={`Serve all ready dishes for ${title}`} /> : null}
         <Button size="sm" variant="ghost" label="Open bill" onPress={() => router.push(`/admin/bill/${t.id}` as Href)} accessibilityLabel={`Open bill for ${title}`} />
       </View>
       <ConfirmSheet
         open={!!voiding}
         onClose={() => setVoiding(null)}
-        title={voiding ? `Void ${voiding.qty} × ${voiding.name}?` : ''}
-        body={needsOk ? 'Cooking has started, so the owner approves this void. The item stays on the bill until then.' : 'The item comes off the bill. The kitchen sees the cancellation.'}
-        confirm={needsOk ? 'Ask to void' : 'Void item'}
+        title={voiding ? `Remove ${voiding.qty} × ${voiding.name}?` : ''}
+        body={needsOk ? 'Cooking has started, so the owner has to OK this. The item stays on the bill until then.' : 'The item comes off the bill. The kitchen sees the cancellation.'}
+        confirm={needsOk ? 'Ask the owner' : 'Remove item'}
         keepLabel="Keep item"
         note="Logged with your name and reason."
         danger
@@ -96,4 +98,4 @@ export function OrderCard({ t }: { t: Tab }) {
       />
     </Card>
   )
-}
+})

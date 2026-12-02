@@ -2,79 +2,19 @@
 
 import { useMemo, useState } from 'react'
 import { Download } from 'lucide-react'
-import { useStore, money, channelLabel, methodLabel } from '@resto/core'
+import { useStore, money, channelLabel, methodLabel, fmtDate, fmtNum, hourLabel, salesReport, pctChange, WEEKDAYS_SHORT } from '@resto/core'
 import { downloadCsv } from '@/lib/csv'
-import { fmtDate, fmtNum, hourLabel } from '@resto/core'
-import { PageHead, Card, Button, Stat, Tabs } from '@/components/ui'
+import { PageHead, Card, Button, Stat, Tabs, Empty } from '@/components/ui'
 import { AreaChart, Bars, HBars, Mix, Heatmap } from '@/components/charts'
-import { CATS } from '@/components/bits'
-import type { DaySummary } from '@resto/core'
 
-const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-function sum(days: DaySummary[]) {
-  const t = { sales: 0, bills: 0, covers: 0, discounts: 0, voids: 0, byMethod: { cash: 0, card: 0, qr: 0, credit: 0 }, byChannel: { dine_in: 0, takeaway: 0, counter: 0, phone: 0 }, items: {} as Record<string, number> }
-  days.forEach((d) => {
-    t.sales += d.sales
-    t.bills += d.bills
-    t.covers += d.covers
-    t.discounts += d.discounts
-    t.voids += d.voids
-    ;(Object.keys(d.byMethod) as (keyof typeof t.byMethod)[]).forEach((k) => (t.byMethod[k] += d.byMethod[k]))
-    ;(Object.keys(d.byChannel) as (keyof typeof t.byChannel)[]).forEach((k) => (t.byChannel[k] += d.byChannel[k]))
-    Object.entries(d.items).forEach(([k, v]) => (t.items[k] = (t.items[k] ?? 0) + v))
-  })
-  return t
-}
-
-const pct = (a: number, b: number) => (b ? ((a - b) / b) * 100 : 0)
 
 export default function Reports() {
   const s = useStore()
   const [span, setSpan] = useState<'7' | '30' | '45'>('30')
   const n = Number(span)
-  const cur = s.history.slice(-n)
-  const prev = s.history.slice(-2 * n, -n)
-  const a = useMemo(() => sum(cur), [cur])
-  const b = useMemo(() => sum(prev), [prev])
+  const { history, menu, categories, settings, payables } = s
+  const { cur, prev, a, b, from, to, items, foodCost, byCat, weekday, openHours, heatDays, heat, purchases, expenses, byExp, profit } = useMemo(() => salesReport({ history, menu, categories, settings, payables }, n), [history, menu, categories, settings, payables, n])
   const m = (x: number) => money(s, x)
-  const from = cur[0]?.date
-  const to = cur[cur.length - 1]?.date
-
-  const byCat = s.categories
-    .map((c) => ({ label: c.name, value: Object.entries(a.items).reduce((t, [id, q]) => { const it = s.menu.find((x) => x.id === id); return it?.categoryId === c.id ? t + q * it.price : t }, 0) }))
-    .filter((x) => x.value > 0)
-    .sort((x, y) => y.value - x.value)
-  const items = Object.entries(a.items)
-    .map(([id, q]) => ({ it: s.menu.find((x) => x.id === id), q }))
-    .filter((x) => x.it)
-    .map((x) => ({ ...x, sales: x.q * x.it!.price, margin: x.q * (x.it!.price - x.it!.cost) }))
-    .sort((x, y) => y.sales - x.sales)
-  const foodCost = items.reduce((t, x) => t + x.q * x.it!.cost, 0)
-
-  const weekday = WEEK.map((w, i) => {
-    const days = cur.filter((d) => new Date(d.date).getDay() === i)
-    return { label: w, value: days.length ? Math.round(days.reduce((t, d) => t + d.sales, 0) / days.length) : 0 }
-  })
-
-  const [oh] = s.settings.opensAt.split(':').map(Number)
-  const ch = Number(s.settings.closesAt.split(':')[0])
-  const openHours = Array.from({ length: ch - oh + 1 }, (_, k) => oh + k)
-  const heatDays = [1, 2, 3, 4, 5, 6, 0]
-  const heat = heatDays.map((dow) => {
-    const days = cur.filter((d) => new Date(d.date).getDay() === dow)
-    return openHours.map((h) => (days.length ? Math.round(days.reduce((t, d) => t + (d.hours?.[h] ?? 0), 0) / days.length) : 0))
-  })
-
-  const fromT = from ? new Date(from).getTime() : 0
-  const inSpan = s.payables.filter((p) => new Date(p.issuedAt).getTime() >= fromT)
-  const purchases = inSpan.filter((p) => p.category === 'supplier').reduce((t, p) => t + p.amount, 0)
-  const expenses = inSpan.filter((p) => p.category !== 'supplier')
-  const expTotal = expenses.reduce((t, p) => t + p.amount, 0)
-  const byExp = Object.entries(CATS)
-    .map(([k, v]) => ({ label: v, value: expenses.filter((p) => p.category === k).reduce((t, p) => t + p.amount, 0) }))
-    .filter((x) => x.value)
-  const profit = a.sales - purchases - expTotal
 
   const exportCsv = () =>
     downloadCsv(`puzzles-sales-${from}-to-${to}.csv`, [
@@ -90,24 +30,29 @@ export default function Reports() {
         actions={
           <>
             <Tabs label="Period" value={span} onChange={setSpan} items={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '45', label: '45 days' }]} />
-            <Button icon={<Download />} onClick={exportCsv}>
+            <Button icon={<Download />} onClick={exportCsv} disabled={!cur.length}>
               Export CSV
             </Button>
           </>
         }
       />
+      {!cur.length ? (
+        <Card>
+          <Empty icon={<Download />} title="No closed days yet" body="Reports fill in once the first day is closed in Daily clearance." />
+        </Card>
+      ) : (
       <div className="a-grid">
         <div className="a-span-3">
-          <Stat label="Sales" value={m(a.sales)} delta={pct(a.sales, b.sales)} foot={<span>vs previous {n} days</span>} />
+          <Stat label="Sales" value={m(a.sales)} delta={pctChange(a.sales, b.sales)} foot={<span>vs previous {n} days</span>} />
         </div>
         <div className="a-span-3">
-          <Stat label="Bills" value={fmtNum(a.bills)} delta={pct(a.bills, b.bills)} foot={<span>{fmtNum(Math.round(a.bills / Math.max(n, 1)))} a day</span>} />
+          <Stat label="Bills" value={fmtNum(a.bills)} delta={pctChange(a.bills, b.bills)} foot={<span>{fmtNum(Math.round(a.bills / Math.max(n, 1)))} a day</span>} />
         </div>
         <div className="a-span-3">
-          <Stat label="Average bill" value={m(Math.round(a.sales / Math.max(a.bills, 1)))} delta={pct(a.sales / Math.max(a.bills, 1), b.sales / Math.max(b.bills, 1))} />
+          <Stat label="Average bill" value={m(Math.round(a.sales / Math.max(a.bills, 1)))} delta={pctChange(a.sales / Math.max(a.bills, 1), b.sales / Math.max(b.bills, 1))} />
         </div>
         <div className="a-span-3">
-          <Stat label="Covers" value={fmtNum(a.covers)} delta={pct(a.covers, b.covers)} foot={<span>{(a.covers / Math.max(a.bills, 1)).toFixed(1)} a bill</span>} />
+          <Stat label="Covers" value={fmtNum(a.covers)} delta={pctChange(a.covers, b.covers)} foot={<span>{(a.covers / Math.max(a.bills, 1)).toFixed(1)} a bill</span>} />
         </div>
 
         <div className="a-span-8">
@@ -123,7 +68,7 @@ export default function Reports() {
 
         <div className="a-span-12">
           <Card title="Busy hours" sub="Average sales an hour, by weekday, for this period">
-            <Heatmap rows={heatDays.map((d) => WEEK[d])} cols={openHours.map(hourLabel)} values={heat} format={m} label="Average sales by weekday and hour" />
+            <Heatmap rows={heatDays.map((d) => WEEKDAYS_SHORT[d])} cols={openHours.map(hourLabel)} values={heat} format={m} label="Average sales by weekday and hour" />
           </Card>
         </div>
 
@@ -179,7 +124,7 @@ export default function Reports() {
               <dd className="a-strong">{a.voids}</dd>
               <dt>Previous period</dt>
               <dd className="a-muted">
-                {m(b.discounts)} · {b.voids} voids
+                {m(b.discounts)} · {b.voids} {b.voids === 1 ? 'void' : 'voids'}
               </dd>
             </dl>
           </Card>
@@ -201,9 +146,9 @@ export default function Reports() {
                 </thead>
                 <tbody>
                   {items.map((x) => (
-                    <tr key={x.it!.id}>
-                      <td className="a-strong">{x.it!.name}</td>
-                      <td className="a-muted">{s.categories.find((c) => c.id === x.it!.categoryId)?.name}</td>
+                    <tr key={x.it.id}>
+                      <td className="a-strong">{x.it.name}</td>
+                      <td className="a-muted">{s.categories.find((c) => c.id === x.it.categoryId)?.name}</td>
                       <td className="is-num">{fmtNum(x.q)}</td>
                       <td className="is-num a-strong">{m(x.sales)}</td>
                       <td className="is-num">{m(x.margin)}</td>
@@ -216,6 +161,7 @@ export default function Reports() {
           </Card>
         </div>
       </div>
+      )}
     </div>
   )
 }

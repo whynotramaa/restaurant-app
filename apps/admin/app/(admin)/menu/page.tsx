@@ -7,8 +7,8 @@ import { useStore, money, upsertItem, deleteItem, toggleAvailable, upsertCategor
 import { toPaisa, toRupees } from '@resto/core'
 import { PageHead, Card, Button, Empty, Dialog, Field, Tabs, MoneyInput, Switch, Art, Diet, Spice, ConfirmDialog, toast } from '@/components/ui'
 import { useQueryFlag } from '@/components/bits'
-import { ART } from '@resto/core'
-import type { Art as ArtName, Category, MenuItem, ModGroup } from '@resto/core'
+import { ALLERGENS, ART, AVOIDS } from '@resto/core'
+import type { Allergen, Art as ArtName, Category, MenuItem, ModGroup } from '@resto/core'
 
 export default function Menu() {
   const s = useStore()
@@ -287,6 +287,25 @@ function ItemDialog({ item, onClose }: { item: MenuItem | null; onClose: () => v
           <Field label="Prep time, minutes" htmlFor="i-prep">
             <input id="i-prep" className="a-input" type="number" min={1} value={f.prepMin} onChange={(e) => setF({ ...f, prepMin: Number(e.target.value) })} />
           </Field>
+          <Field label="Allergens" full help="Users who list one of these see a warning before they add the dish.">
+            <div className="a-row-s a-wrap" role="group" aria-label="Allergens">
+              {(Object.keys(ALLERGENS) as Allergen[]).map((k) => {
+                const on = (f.allergens ?? []).includes(k)
+                return <button key={k} type="button" className="m-chip" aria-pressed={on} onClick={() => setF({ ...f, allergens: on ? (f.allergens ?? []).filter((x) => x !== k) : [...(f.allergens ?? []), k] })}>{ALLERGENS[k]}</button>
+              })}
+            </div>
+          </Field>
+          <Field label="Contains" full help="Ingredients diners often skip, so the menu can tell them.">
+            <div className="a-row-s a-wrap" role="group" aria-label="Contains">
+              {AVOIDS.map((k) => {
+                const on = (f.contains ?? []).includes(k)
+                return <button key={k} type="button" className="m-chip" aria-pressed={on} onClick={() => setF({ ...f, contains: on ? (f.contains ?? []).filter((x) => x !== k) : [...(f.contains ?? []), k] })}>{k[0]!.toUpperCase() + k.slice(1)}</button>
+              })}
+            </div>
+          </Field>
+          <Field label="Members only" help="Only signed-in users can order it.">
+            <Switch label="Members only" checked={!!f.memberOnly} onChange={(v) => setF({ ...f, memberOnly: v })} />
+          </Field>
           <Field label="Drawing" htmlFor="i-art" help="Shown on guest menus until a photo is added.">
             <div className="a-row-s">
               <span className={`a-item-thumb t-${f.tint}`}>
@@ -328,7 +347,16 @@ function ItemDialog({ item, onClose }: { item: MenuItem | null; onClose: () => v
 function GroupDialog({ group, onClose }: { group: ModGroup | null; onClose: () => void }) {
   const s = useStore()
   const [g, setG] = useState<ModGroup | null>(group)
-  useEffect(() => setG(group), [group])
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    setG(group)
+    setArmed(false)
+  }, [group])
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 3000)
+    return () => clearTimeout(t)
+  }, [armed])
   const isNew = group && !s.modGroups.some((x) => x.id === group.id)
   return (
     <Dialog
@@ -346,8 +374,8 @@ function GroupDialog({ group, onClose }: { group: ModGroup | null; onClose: () =
       footer={
         <>
           {!isNew && (
-            <Button variant="danger" icon={<Trash2 />} onClick={() => { if (group) { deleteModGroup(group.id); toast(`${group.name} deleted.`); onClose() } }} style={{ marginRight: 'auto' }}>
-              Delete group
+            <Button variant={armed ? 'danger' : 'ghost'} icon={<Trash2 />} aria-live="polite" onClick={() => { if (!armed) return setArmed(true); if (group) { deleteModGroup(group.id); toast(`${group.name} deleted.`); onClose() } }} style={{ marginRight: 'auto' }}>
+              {armed ? 'Click again to delete' : 'Delete group'}
             </Button>
           )}
           <Button variant="ghost" onClick={onClose}>Cancel</Button>

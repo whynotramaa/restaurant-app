@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
-import { ListOrdered, Pencil, Plus } from 'lucide-react-native'
+import { ListOrdered, Pencil, Plus } from '@/components/icons'
 import { newId } from '@resto/domain'
 import { deleteCategory, deleteItem, toggleAvailable, updateStation, useStore, type MenuItem, type ModGroup } from '@resto/core'
 import { Button, Card, ConfirmSheet, Diet, Empty, ListCard, Row, Screen, SearchInput, Section, Segmented, Spice, Stepper, Switch, T, toast } from '@/components'
@@ -10,6 +10,7 @@ import { ItemSheet } from '@/views/admin/menu/item-sheet'
 import { GroupSheet } from '@/views/admin/menu/group-sheet'
 import { CategoriesSheet } from '@/views/admin/menu/categories-sheet'
 import { Thumb } from '@/views/admin/menu/thumb'
+import { useChanged } from '@/lib/hooks'
 
 export default function Menu() {
   const s = useStore()
@@ -27,9 +28,10 @@ export default function Menu() {
   const [itemDelete, setItemDelete] = useState<MenuItem | null>(null)
 
   const blank = (): MenuItem => ({ id: newId(), name: '', categoryId: cat !== 'all' ? cat : cats[0]?.id ?? '', price: 0, cost: 0, diet: 'veg', spice: 0, prepMin: 10, stationId: s.stations[0]?.id ?? '', available: true, description: '', modGroupIds: [], art: 'plate', tint: 'butter' })
-  useEffect(() => {
+  const fresh = useChanged(params.new)
+  if (fresh) {
     if (params.new) setItem(blank())
-  }, [params.new])
+  }
 
   const items = useMemo(
     () => s.menu.filter((x) => (cat === 'all' || x.categoryId === cat) && (avail === 'all' || (avail === 'on' ? x.available : !x.available)) && `${x.name} ${x.description}`.toLowerCase().includes(q.toLowerCase())),
@@ -39,7 +41,7 @@ export default function Menu() {
   const delCat = s.categories.find((x) => x.id === catDelete)
 
   return (
-    <Screen title="Menu" back="More" sub={`${s.menu.length} dishes in ${s.categories.length} categories. ${off} marked unavailable. Changes reach guest phones and the kitchen at once.`}>
+    <Screen title="Menu" back="More" sub={`${s.menu.length} dishes · ${s.categories.length} categories${off ? ` · ${off} unavailable` : ''}`}>
       <Segmented label="Menu" block value={view} onChange={setView} items={[{ value: 'items', label: 'Dishes', count: s.menu.length }, { value: 'modifiers', label: 'Options', count: s.modGroups.length }, { value: 'stations', label: 'Stations', count: s.stations.length }]} />
 
       {view === 'items' && (

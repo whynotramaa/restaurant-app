@@ -86,7 +86,7 @@ export default function Receivables() {
                         </div>
                       </td>
                       <td className="is-num">{mine.length}</td>
-                      <td>{mine.length ? <Status c={ageTone(oldest)}>{oldest} days</Status> : <span className="a-faint">—</span>}</td>
+                      <td>{mine.length ? <Status c={ageTone(oldest)}>{oldest} {oldest === 1 ? 'day' : 'days'}</Status> : <span className="a-faint">—</span>}</td>
                       <td>
                         <div className="a-stack-s" style={{ gap: 6 }}>
                           <div className="a-bar" style={{ height: 6 }}>

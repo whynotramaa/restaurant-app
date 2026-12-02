@@ -1,16 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
-import { Plus, Trash2, X } from 'lucide-react-native'
+import { Plus, Trash2, X } from '@/components/icons'
 import { newId } from '@resto/domain'
 import { deleteModGroup, symbolFor, toPaisa, toRupees, upsertModGroup, useStore, type ModGroup } from '@resto/core'
 import { Button, Field, IconButton, Input, MoneyInput, Sheet, Stepper, toast } from '@/components'
 import { useTheme } from '@/theme'
+import { useArm, useChanged } from '@/lib/hooks'
 
 export function GroupSheet({ group, onClose }: { group: ModGroup | null; onClose: () => void }) {
   const s = useStore()
   const { c } = useTheme()
   const [g, setG] = useState<ModGroup | null>(group)
-  useEffect(() => setG(group), [group])
+  const [armed, arm] = useArm()
+  const fresh = useChanged(group)
+  if (fresh) setG(group)
   const isNew = !!group && !s.modGroups.some((x) => x.id === group.id)
   const valid = !!g && g.name.trim().length > 0
   return (
@@ -38,7 +41,7 @@ export function GroupSheet({ group, onClose }: { group: ModGroup | null; onClose
               />
             </View>
           </View>
-          {!isNew && group ? <Button label="Delete group" variant="danger" icon={(p) => <Trash2 {...p} />} block onPress={() => { deleteModGroup(group.id); toast(`${group.name} deleted.`); onClose() }} /> : null}
+          {!isNew && group ? <Button label={armed ? 'Tap again to delete' : 'Delete group'} variant={armed ? 'danger' : 'ghost'} icon={(p) => <Trash2 {...p} />} block onPress={() => arm(() => { deleteModGroup(group.id); toast(`${group.name} deleted.`); onClose() })} /> : null}
         </View>
       }
     >

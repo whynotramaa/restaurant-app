@@ -1,7 +1,31 @@
 import { newId, computeBill } from '@resto/domain'
-import type { Art, AuditEvent, Booking, Category, Channel, Clearance, CreditCustomer, DaySummary, DiningTable, Feedback, Guest, Line, MenuItem, ModGroup, Notice, Payable, PayableCategory, PayMethod, Person, PurchaseOrder, Receivable, Shift, State, StockItem, Supplier, Tab, Waste, Approval, Station, StockCount, WaitParty } from './types'
+import type { Allergen, Art, AuditEvent, Booking, Category, Channel, Clearance, CreditCustomer, DaySummary, DiningTable, Feedback, Guest, Line, MenuItem, ModGroup, Notice, Payable, PayableCategory, PayMethod, Person, PurchaseOrder, Receivable, Shift, State, StockItem, Supplier, Tab, Waste, Approval, Station, StockCount, WaitParty, User, Special, Offer, PointsEntry, Loyalty } from './types'
 
-export const STATE_VERSION = 7
+export const STATE_VERSION = 11
+
+export const LOYALTY: Loyalty = {
+  tiers: [
+    { id: 'regular', name: 'Regular', from: 0, rate: 1 },
+    { id: 'gold', name: 'Gold', from: 300, rate: 1.25 },
+    { id: 'black', name: 'Black', from: 1000, rate: 1.5 },
+  ],
+  rewards: [
+    { id: 'rw-chiya', name: 'A masala chiya', points: 40, kind: 'item', value: 0, itemName: 'Masala chiya', art: 'chiya' },
+    { id: 'rw-dhau', name: 'A juju dhau', points: 80, kind: 'item', value: 0, itemName: 'Juju dhau', art: 'lassi' },
+    { id: 'rw-momo', name: 'A plate of chicken momo', points: 150, kind: 'item', value: 0, itemName: 'Chicken steam momo', art: 'momo' },
+    { id: 'rw-ten', name: '10% off a bill', points: 250, kind: 'percent', value: 1000, art: 'ticket' },
+    { id: 'rw-500', name: 'रू 500 off a bill', points: 400, kind: 'flat', value: 50_000, art: 'thali' },
+  ],
+  challenges: [
+    { id: 'ch-visits', title: 'Three visits this month', body: 'Come in three times before the month ends.', target: 3, bonus: 30, kind: 'visits' },
+    { id: 'ch-thakali', title: 'Try a Thakali set', body: 'Order any Thakali set this month.', target: 1, bonus: 20, kind: 'category', ref: 'thakali' },
+    { id: 'ch-chiya', title: 'Chiya regular', body: 'Drink five masala chiya this month.', target: 5, bonus: 15, kind: 'item', ref: 'Masala chiya' },
+  ],
+  doubleDays: [2],
+  welcome: 50,
+  referral: 50,
+  streak: { weeks: 4, bonus: 100 },
+}
 
 function rng(seed: number) {
   return () => {
@@ -83,24 +107,87 @@ const ITEMS: ItemSeed[] = [
   ['Tongba', 'bar', 450, 'v', 0, 5, 'bar', 'chiya', 'Warm fermented millet in a wooden vessel, refilled with hot water.', 3],
   ['Khukri rum, 30 ml', 'bar', 250, 'v', 0, 1, 'bar', 'lassi', 'Nepal\'s dark rum. Neat, with coke or with hot water.', 4],
   ['Aila, 30 ml', 'bar', 200, 'v', 0, 1, 'bar', 'chiya', 'Newari rice spirit, served warm.', 2],
+  ['Mutton biryani', 'indian', 850, 'n', 2, 25, 'hot', 'thali', 'Dum-cooked basmati layered with slow-cooked mutton, saffron and mint. Raita on the side.', 8],
+  ['Chicken tikka masala', 'indian', 620, 'n', 2, 16, 'hot', 'thali', 'Charred chicken tikka in a smoky onion and tomato masala.', 7, ['c-spice']],
+  ['Palak paneer', 'indian', 480, 'v', 1, 14, 'hot', 'thali', 'Paneer in a smooth spinach gravy with garlic.', 5, ['c-spice']],
+  ['Kadai chicken', 'indian', 600, 'n', 3, 16, 'hot', 'thali', 'Chicken with capsicum, onion and crushed coriander seed.', 4, ['c-spice']],
+  ['Malai kofta', 'indian', 520, 'v', 0, 16, 'hot', 'thali', 'Paneer and potato dumplings in a cashew cream gravy.', 3],
+  ['Dal tadka', 'indian', 320, 'v', 1, 10, 'hot', 'thali', 'Yellow lentils tempered with cumin, garlic and dried chilli.', 6],
+  ['Fish curry', 'indian', 720, 'n', 2, 18, 'hot', 'thali', 'River fish in a mustard and tomato curry.', 3],
+  ['Prawn masala', 'indian', 950, 'n', 2, 16, 'hot', 'thali', 'Prawns in a coastal onion, tomato and coconut masala.', 3],
+  ['Chole bhature', 'indian', 380, 'v', 2, 12, 'hot', 'thali', 'Spiced chickpeas with two puffed fried breads.', 5],
+  ['Masala dosa', 'indian', 340, 'v', 1, 12, 'hot', 'plate', 'Crisp rice crepe with spiced potato, sambar and coconut chutney.', 5],
+  ['Pav bhaji', 'indian', 300, 'v', 2, 10, 'hot', 'plate', 'Buttery mashed vegetable curry with two toasted buns.', 4],
+  ['Samosa, two pieces', 'starters', 120, 'v', 1, 6, 'hot', 'plate', 'Crisp pastry with spiced potato and peas, with tamarind chutney.', 9],
+  ['Pani puri', 'starters', 180, 'v', 2, 5, 'hot', 'plate', 'Hollow puris with spiced potato and tangy mint water.', 7],
+  ['Chicken 65', 'starters', 480, 'n', 3, 12, 'hot', 'plate', 'Crisp curry-leaf fried chicken, Chennai style.', 5],
+  ['Onion pakoda', 'starters', 180, 'v', 1, 8, 'hot', 'plate', 'Onion fritters in a gram flour batter.', 4],
+  ['Bhatmas sadeko', 'starters', 220, 'v', 2, 5, 'hot', 'plate', 'Roasted soybeans with onion, garlic, chilli and lemon.', 3],
+  ['Pork sekuwa', 'starters', 520, 'n', 2, 18, 'tandoor', 'sekuwa', 'Charcoal-grilled pork with timur and garlic.', 5],
+  ['Mutton seekh kebab', 'tandoor', 680, 'n', 2, 16, 'tandoor', 'sekuwa', 'Minced mutton with ginger and green chilli, grilled on skewers.', 4],
+  ['Fish tikka', 'tandoor', 720, 'n', 2, 16, 'tandoor', 'sekuwa', 'Boneless fish in ajwain and mustard from the clay oven.', 3],
+  ['Pork steam momo', 'momo', 300, 'n', 1, 12, 'momo', 'momo', 'Pork with spring onion and ginger, the way Boudha makes it.', 6, ['m-style', 'm-achar']],
+  ['Sadeko momo, buff', 'momo', 340, 'n', 3, 14, 'momo', 'momo', 'Fried momo tossed with onion, tomato, timur and lemon.', 4],
+  ['Dal bhat tarkari', 'thakali', 420, 'v', 1, 15, 'hot', 'thali', 'Rice, lentil soup, seasonal vegetable curry and achar. Refills on rice and dal.', 6],
+  ['Khasi ko masu bhat', 'thakali', 890, 'n', 2, 20, 'hot', 'thali', 'Bone-in goat curry, home style, with rice and achar.', 5],
+  ['Kachila', 'newari', 420, 'n', 3, 8, 'hot', 'sekuwa', 'Raw spiced buffalo mince with mustard oil and timur.', 2],
+  ['Gundruk ko jhol', 'soups', 180, 'v', 1, 8, 'hot', 'thukpa', 'Fermented greens soup with soybean and tomato.', 3],
+  ['Tomato shorba', 'soups', 220, 'v', 1, 8, 'hot', 'thukpa', 'Spiced tomato soup with cumin and coriander.', 2],
+  ['Veg fried rice', 'noodles', 240, 'v', 1, 10, 'hot', 'plate', 'Jeera rice wok-tossed with vegetables and spring onion.', 4],
+  ['Jeera rice', 'noodles', 220, 'v', 0, 8, 'hot', 'plate', 'Basmati tempered with cumin and ghee.', 6],
+  ['Cheese naan', 'breads', 220, 'v', 0, 7, 'tandoor', 'sel', 'Naan stuffed with melted cheese.', 4],
+  ['Aloo paratha', 'breads', 180, 'v', 1, 8, 'tandoor', 'sel', 'Whole wheat bread stuffed with spiced potato, with curd.', 4],
+  ['Sikarni', 'desserts', 220, 'v', 0, 2, 'cold', 'lassi', 'Hung curd with saffron, cardamom and pistachio.', 2],
+  ['Gajar halwa', 'desserts', 240, 'v', 0, 3, 'cold', 'plate', 'Slow-cooked carrot with milk, ghee and nuts.', 3],
+  ['Kulfi', 'desserts', 200, 'v', 0, 2, 'cold', 'lassi', 'Frozen reduced milk with pistachio.', 4],
+  ['Jeri with haluwa', 'desserts', 180, 'v', 0, 4, 'cold', 'plate', 'Hot jalebi with semolina haluwa.', 3],
+  ['Rose falooda', 'desserts', 320, 'v', 0, 4, 'cold', 'lassi', 'Rose milk with vermicelli, basil seeds and ice cream.', 3],
+  ['Hot lemon honey ginger', 'drinks', 160, 'v', 0, 3, 'bar', 'chiya', 'Fresh lemon, ginger and honey in hot water.', 6],
+  ['Lemon tea', 'drinks', 70, 'v', 0, 3, 'bar', 'chiya', 'Black tea with lemon.', 4],
+  ['Mango shake', 'drinks', 260, 'v', 0, 4, 'bar', 'lassi', 'Mango blended with cold milk.', 4],
+  ['Mint lemonade', 'drinks', 220, 'v', 0, 3, 'bar', 'lassi', 'Lemon, fresh mint and soda over ice.', 5],
+  ['Filter coffee', 'drinks', 180, 'v', 0, 4, 'bar', 'chiya', 'South Indian coffee with frothed milk.', 3],
+  ['Chhyang', 'bar', 300, 'v', 0, 2, 'bar', 'lassi', 'Milky Himalayan rice beer.', 2],
+  ['Old Durbar whisky, 30 ml', 'bar', 280, 'v', 0, 1, 'bar', 'lassi', 'Nepali blended whisky.', 3],
+  ['Masala lemonade', 'drinks', 160, 'v', 0, 3, 'bar', 'lassi', 'Lemon, black salt and roasted cumin with soda.', 3],
 ]
 
 const CATS: [string, string][] = [
-  ['momo', 'Momo'],
-  ['thakali', 'Thakali sets'],
-  ['newari', 'Newari'],
-  ['soups', 'Thukpa & soups'],
-  ['noodles', 'Noodles & rice'],
   ['starters', 'Starters & sadeko'],
-  ['indian', 'Indian curries'],
+  ['momo', 'Momo'],
+  ['soups', 'Thukpa & soups'],
+  ['newari', 'Newari'],
+  ['thakali', 'Thakali & dal bhat'],
+  ['indian', 'Indian mains'],
   ['tandoor', 'Tandoor'],
   ['breads', 'Breads'],
+  ['noodles', 'Noodles & rice'],
   ['desserts', 'Desserts'],
   ['drinks', 'Tea & drinks'],
   ['bar', 'Bar'],
 ]
 
 const tints = ['butter', 'rose', 'sky', 'mint', 'lilac'] as const
+
+const ALLERGY_RULES: [Allergen, RegExp][] = [
+  ['peanuts', /peanut|wai wai/i],
+  ['tree_nuts', /butter chicken|paneer butter|kheer|rasmalai|biryani|malai kofta|kulfi|sikarni|halwa|falooda/i],
+  ['dairy', /paneer|lassi|butter|makhani|naan|kheer|rasmalai|jamun|dhau|coffee|chiya|mushroom soup|veg steam|kofta|kulfi|sikarni|halwa|falooda|shake|pav bhaji|paratha/i],
+  ['gluten', /momo|thukpa|thenthuk|chowmein|naan|roti|paratha|wai wai|chilli|beer|samay|samosa|puri|bhature|pav|falooda|jeri/i],
+  ['egg', /egg|chatamari|fried rice|samay/i],
+  ['soy', /chowmein|chilli|fried rice|c momo|bhatmas|gundruk/i],
+  ['sesame', /jhol|sadeko|yomari|samay|sel roti/i],
+]
+const SAVOURY = ['momo', 'thakali', 'newari', 'soups', 'noodles', 'starters', 'indian', 'tandoor']
+function containsFor(name: string, cat: string, desc: string) {
+  const out: string[] = []
+  if ((SAVOURY.includes(cat) && name !== 'Yomari') || /garlic/i.test(name)) out.push('onion', 'garlic')
+  if (/mushroom/i.test(name)) out.push('mushroom')
+  if (/coriander/i.test(desc) || /biryani|paneer momo|garlic naan/i.test(name)) out.push('coriander')
+  if (/paneer/i.test(name)) out.push('paneer')
+  if (/cream|creamy/i.test(desc)) out.push('cream')
+  return out
+}
 
 const FIRST = ['Aarati', 'Bibek', 'Sanjana', 'Rohan', 'Priya', 'Kiran', 'Nabin', 'Sita', 'Anish', 'Pooja', 'Rahul', 'Ishita', 'Suman', 'Dawa', 'Laxmi', 'Manish', 'Aakriti', 'Neha', 'Arjun', 'Riya', 'Tenzin', 'Sabina', 'Vikram', 'Elina', 'Ujjwal', 'Sneha', 'Bishal', 'Kabita', 'Aditya', 'Pemba']
 const LAST = ['Shrestha', 'Maharjan', 'Gurung', 'Sharma', 'Iyer', 'Thapa', 'Rai', 'Adhikari', 'KC', 'Joshi', 'Verma', 'Mehta', 'Lama', 'Sherpa', 'Bhandari', 'Khadka', 'Pandey', 'Singh', 'Bista', 'Karki', 'Norbu', 'Magar', 'Rao', 'Tuladhar', 'Shakya', 'Basnet', 'Poudel', 'Tamang', 'Kapoor', 'Sherpa']
@@ -165,6 +252,9 @@ export function seed(): State {
       art,
       tint: tints[i % tints.length],
       popular: weight >= 9,
+      allergens: ALLERGY_RULES.filter(([, re]) => re.test(name)).map(([a]) => a),
+      contains: containsFor(name, cat, desc),
+      memberOnly: name === 'Chatamari, chicken' || undefined,
     }
   })
   const weights = ITEMS.map((s) => s[9])
@@ -215,7 +305,8 @@ export function seed(): State {
     lowRatingThreshold: 3,
     payableReminderDays: 3,
     pointsPer100: 1,
-    accent: '#ff8a3d',
+    accent: '',
+    orderAheadCap: r(3000),
   }
 
   const history: DaySummary[] = []
@@ -622,6 +713,62 @@ export function seed(): State {
     { id: newId(), at: iso(daysAgo(1, 16)), kind: 'rating', title: 'A 2-star rating', body: '"Butter chicken was too salty and we waited 35 minutes."', href: '/guests', read: true },
   ]
 
+  const itemId = (name: string) => menu.find((m) => m.name === name)!.id
+  const specials: Special[] = [
+    { id: 'sp-momo', title: 'Momo night', body: 'Every momo on the menu, folded in front of you, with five achars to try. Members get a free plate of jhol momo for the table.', at: iso(daysAgo(-3, 19)), art: 'momo', seats: 40 },
+    { id: 'sp-thakali', title: 'Thakali Sunday lunch', body: 'A long table in the garden with the full Thakali set, refills on everything, and live sarangi.', at: iso(daysAgo(-5, 12, 30)), art: 'thali', seats: 24 },
+    { id: 'sp-tongba', title: 'Tongba and stories', body: 'Warm tongba on the rooftop with a storyteller from Ilam. Seats are limited.', at: iso(daysAgo(-9, 18, 30)), art: 'chiya', seats: 18 },
+  ]
+  const demoBills: Tab[] = tabs.filter((t) => t.status === 'paid' && t.channel === 'dine_in').slice(0, 6).map((t, i) => {
+    const back = (i * 9 + 3) * DAY
+    return { ...structuredClone(t), id: newId(), openedAt: iso(new Date(t.openedAt).getTime() - back), closedAt: iso(new Date(t.closedAt!).getTime() - back), billNo: 4400 + i * 61, pointsPosted: Math.floor(t.payments.reduce((a, p) => a + p.amount, 0) / 10000) }
+  })
+  const ledger: PointsEntry[] = [
+    { id: newId(), at: iso(daysAgo(70, 19)), points: 50, reason: 'Welcome to Puzzles' },
+    ...demoBills.map((b) => ({ id: newId(), at: b.closedAt!, points: b.pointsPosted!, reason: `Bill #${b.billNo}`, billNo: b.billNo })),
+    { id: newId(), at: iso(daysAgo(40, 20)), points: 30, reason: 'Challenge: three visits in a month' },
+    { id: newId(), at: iso(daysAgo(35, 20)), points: 50, reason: 'Bonus from Puzzles: thank you for the review' },
+    { id: newId(), at: iso(daysAgo(20, 20)), points: -40, reason: 'Redeemed: free masala chiya' },
+  ].sort((a, b) => b.at.localeCompare(a.at))
+  const offers: Offer[] = [
+    { id: newId(), title: '20% off momo on Tuesdays', body: 'Any momo, any style, all day on Tuesdays. Show this at the counter.', code: 'MOMOTUE', kind: 'percent', value: 2000, source: 'campaign', at: iso(daysAgo(2, 10)), expiresAt: iso(daysAgo(-26, 23)) },
+    { id: newId(), title: 'A free juju dhau', body: 'Because you came back three times this month.', code: 'RW-7Q2K', kind: 'item', value: 0, itemId: itemId('Juju dhau'), source: 'reward', at: iso(daysAgo(6, 21)), expiresAt: iso(daysAgo(-24, 23)) },
+  ]
+  const users: User[] = [
+    {
+      id: 'u-aarati',
+      email: 'hire.ramaa+guest@gmail.com',
+      name: 'Aarati Shrestha',
+      username: 'aarati',
+      birthday: `${String(((now.getMonth() + 1) % 12) + 1).padStart(2, '0')}-14`,
+      diet: 'nonveg',
+      allergies: ['peanuts'],
+      likes: ['momo', 'newari', 'drinks'],
+      spice: 2,
+      drinks: [itemId('Masala chiya'), itemId('Mango lassi')],
+      avoid: ['coriander'],
+      party: 2,
+      seating: 'rooftop',
+      occasions: [{ label: 'Anniversary', date: '03-14' }],
+      emailOffers: true,
+      push: { orders: true, bookings: true, offers: true },
+      onboarded: true,
+      joinedAt: iso(daysAgo(70, 19)),
+      points: ledger.reduce((a, e) => a + e.points, 0),
+      ledger,
+      favourites: [itemId('Jhol momo, chicken'), itemId('Buff choila'), itemId('Juju dhau')],
+      usual: [
+        { itemId: itemId('Jhol momo, chicken'), qty: 1, extra: 0 },
+        { itemId: itemId('Masala chiya'), qty: 2, extra: 0 },
+      ],
+      bills: demoBills,
+      offers,
+      referralCode: 'AARATI',
+      challengesDone: [],
+      rated: [],
+    },
+  ]
+
   return {
     version: STATE_VERSION,
     seededOn: dayKey(now),
@@ -656,6 +803,11 @@ export function seed(): State {
     events,
     notices,
     ticketOrder: {},
+    users,
+    specials,
+    loyalty: structuredClone(LOYALTY),
+    campaigns: [],
+    guestLinks: [],
   }
 }
 

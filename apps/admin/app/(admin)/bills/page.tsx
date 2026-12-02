@@ -6,6 +6,7 @@ import { splitEvenly } from '@resto/domain'
 import { useStore, money, tabTotals, isToday, applyDiscount, removeDiscount, recordPayment, voidLine, requestRefund, methodLabel, channelLabel, symbolFor, isOwner, discountLabel } from '@resto/core'
 import { fmtTime, fmtDateTime, toPaisa, toRupees } from '@resto/core'
 import { PageHead, Card, Button, Status, Empty, Dialog, Field, Tabs, MoneyInput, toast, tone } from '@/components/ui'
+import { Member } from '@/components/member'
 import { useQueryFlag } from '@/components/bits'
 import type { Line, PayMethod, State, Tab } from '@resto/core'
 
@@ -157,6 +158,8 @@ function BillDetail({ t }: { t: Tab }) {
         <Status c={STATUS[t.status][1]}>{t.kind === 'credit_note' ? 'Credit note' : STATUS[t.status][0]}</Status>
       </div>
 
+      <Member t={t} />
+
       <div className="a-list">
         {t.lines.map((l) => (
           <div key={l.id} className="a-list-row" style={{ alignItems: 'flex-start', opacity: l.state === 'voided' ? 0.55 : 1 }}>
@@ -189,8 +192,8 @@ function BillDetail({ t }: { t: Tab }) {
             <span>
               Discount {discountLabel(s, t.discount)} · {t.discount?.reason}
               {!done && (
-                <button type="button" onClick={() => removeDiscount(t.id)} aria-label="Remove discount" style={{ border: 0, background: 'none', cursor: 'pointer', color: 'var(--ink-muted)', verticalAlign: '-3px', marginLeft: 4 }}>
-                  <X style={{ width: 14, height: 14 }} />
+                <button type="button" className="a-remove" onClick={() => { removeDiscount(t.id); toast('Discount removed.') }} aria-label="Remove discount">
+                  <X aria-hidden="true" />
                 </button>
               )}
             </span>
@@ -211,7 +214,7 @@ function BillDetail({ t }: { t: Tab }) {
         )}
         <div className="is-total" style={{ alignItems: 'baseline' }}>
           <span>Total</span>
-          <span className="m-display" style={{ fontSize: 36, letterSpacing: '-.025em' }}>{m(tot.total)}</span>
+          <span className="a-num" style={{ font: '500 34px/40px var(--font-sans)', letterSpacing: '-.03em' }}>{m(tot.total)}</span>
         </div>
         {t.payments.map((p) => (
           <div key={p.id}>

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
 import { methodLabel, recordPayment, tabTotals, toPaisa, toRupees, useStore } from '@resto/core'
 import type { PayMethod, Tab } from '@resto/core'
 import { Banner, Button, Chip, Field, Input, MoneyInput, Select, Sheet, SlideAction, toast } from '@/components'
-import { haptic } from '@/lib/hooks'
+import { useChanged } from '@/lib/hooks'
 import { useMoney } from '@/lib/money'
 
 const METHODS: { id: PayMethod; label: string }[] = [
@@ -22,21 +22,20 @@ export function PaySheet({ open, onClose, t, preset }: { open: boolean; onClose:
   const [tendered, setTendered] = useState('')
   const [ref, setRef] = useState('')
   const [customer, setCustomer] = useState('')
-  useEffect(() => {
-    if (!open) return
+  const fresh = useChanged(open)
+  if (fresh && open) {
     setMethod('cash')
     setAmount(String(toRupees(preset ?? tot.due)))
     setTendered('')
     setRef('')
     setCustomer('')
-  }, [open])
+  }
   const amt = toPaisa(amount || 0)
   const change = toPaisa(tendered || 0) - amt
   const shift = s.shifts.find((x) => !x.closedAt)
   const valid = amt > 0 && amt <= tot.due && (method !== 'credit' || !!customer) && (method !== 'cash' || !!shift)
   const record = () => {
     recordPayment(t.id, method, amt, ref || undefined, customer || undefined)
-    haptic.success()
     toast(amt >= tot.due ? `Bill paid by ${methodLabel(method).toLowerCase()}.` : `${m(amt)} recorded. ${m(tot.due - amt)} left.`)
     onClose()
   }

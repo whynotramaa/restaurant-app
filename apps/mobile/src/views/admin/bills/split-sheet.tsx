@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { View } from 'react-native'
 import { splitEvenly } from '@resto/domain'
 import { tabTotals, toPaisa, useStore } from '@resto/core'
 import type { Tab } from '@resto/core'
 import { Button, Field, MoneyInput, Press, Segmented, Sheet, Stepper, T } from '@/components'
-import { Check } from 'lucide-react-native'
+import { Check } from '@/components/icons'
 import { useTheme } from '@/theme'
 import { useMoney } from '@/lib/money'
+import { useChanged } from '@/lib/hooks'
 
 type Mode = 'one' | 'equal' | 'item' | 'amount'
 
@@ -19,15 +20,17 @@ export function SplitSheet({ open, onClose, t, onPay }: { open: boolean; onClose
   const [n, setN] = useState(Math.max(2, t.guests))
   const [picked, setPicked] = useState<string[]>([])
   const [amount, setAmount] = useState('')
-  useEffect(() => {
+  const fresh = useChanged(open)
+  if (fresh) {
     if (open) {
       setMode('equal')
       setN(Math.max(2, t.guests))
       setPicked([])
       setAmount('')
     }
-  }, [open])
-  const parts = splitEvenly(tot.due, Math.max(1, n))
+  }
+  const parts = splitEvenly(tot.total, Math.max(1, n))
+  const covered = parts.map((_, i) => tot.paid >= parts.slice(0, i + 1).reduce((x, y) => x + y, 0))
   const live = t.lines.filter((l) => l.state !== 'voided')
   const sub = live.filter((l) => picked.includes(l.id)).reduce((a, l) => a + l.price * l.qty, 0)
   const share = Math.min(tot.due, tot.subtotal ? Math.round((tot.total * sub) / tot.subtotal) : 0)
@@ -49,7 +52,7 @@ export function SplitSheet({ open, onClose, t, onPay }: { open: boolean; onClose
             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
               <T v="bodySM" style={{ flex: 1 }}>Share {i + 1}</T>
               <T v="numeric" tabular>{m(p, true)}</T>
-              <Button size="sm" variant="ghost" label="Record" accessibilityLabel={`Record share ${i + 1}`} onPress={() => pay(p)} />
+              {covered[i] ? <T v="caption" c="success">Paid</T> : <Button size="sm" variant="ghost" label="Record" accessibilityLabel={`Record share ${i + 1}`} disabled={covered.indexOf(false) !== i} onPress={() => pay(Math.min(p, tot.due))} />}
             </View>
           ))}
         </>

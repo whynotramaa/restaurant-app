@@ -13,7 +13,7 @@ export function AllDay({ s, stationId }: { s: State; stationId: string }) {
         <View key={item.id} style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[3], borderRadius: radius.xs, backgroundColor: c['surface-2'] }}>
           <View style={{ flex: 1 }}>
             <T v="body" strike={!item.available} c={item.available ? 'ink' : 'ink-muted'} numberOfLines={2} maxScale={1.3}>{item.name}</T>
-            {!item.available && <T v="caption" c="danger">86'd</T>}
+            {!item.available && <T v="caption" c="danger">Sold out</T>}
           </View>
           <T v="kitchenCount" tabular>{qty}</T>
           <Switch

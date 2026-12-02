@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-import { isOwner, requestRefund, tabTotals, toPaisa, useStore } from '@resto/core'
+import { useState } from 'react'
+import { isOwner, refundedOf, requestRefund, tabTotals, toPaisa, useStore } from '@resto/core'
 import type { Tab } from '@resto/core'
 import { Button, Field, Input, MoneyInput, Sheet, T, toast } from '@/components'
-import { haptic } from '@/lib/hooks'
+import { useChanged } from '@/lib/hooks'
 import { useMoney } from '@/lib/money'
 
 export function RefundSheet({ open, onClose, t }: { open: boolean; onClose: () => void; t: Tab }) {
@@ -11,13 +11,15 @@ export function RefundSheet({ open, onClose, t }: { open: boolean; onClose: () =
   const tot = tabTotals(s, t)
   const [amount, setAmount] = useState('')
   const [reason, setReason] = useState('')
-  useEffect(() => {
+  const fresh = useChanged(open)
+  if (fresh) {
     if (open) {
       setAmount('')
       setReason('')
     }
-  }, [open])
+  }
   const amt = toPaisa(amount || 0)
+  const left = Math.max(tot.total - refundedOf(s, t), 0)
   return (
     <Sheet
       open={open}
@@ -31,10 +33,9 @@ export function RefundSheet({ open, onClose, t }: { open: boolean; onClose: () =
             variant="danger"
             block
             label={isOwner(s) ? 'Issue credit note' : 'Ask to refund'}
-            disabled={!(amt > 0 && amt <= tot.total) || !reason.trim()}
+            disabled={!(amt > 0 && amt <= left) || !reason.trim()}
             onPress={() => {
               const r = requestRefund(t.id, amt, reason.trim())
-              haptic.commit()
               toast(r.msg, { tone: r.ok || r.requested ? 'success' : 'danger' })
               onClose()
             }}
@@ -42,7 +43,7 @@ export function RefundSheet({ open, onClose, t }: { open: boolean; onClose: () =
         </>
       }
     >
-      <Field label="Amount to refund" help={`Up to ${m(tot.total)}.`}>
+      <Field label="Amount to refund" help={left < tot.total ? `Up to ${m(left)}. ${m(tot.total - left)} is already refunded.` : `Up to ${m(left)}.`}>
         <MoneyInput label="Amount to refund" value={amount} onChange={setAmount} symbol={symbol} autoFocus />
       </Field>
       <Field label="Reason">
