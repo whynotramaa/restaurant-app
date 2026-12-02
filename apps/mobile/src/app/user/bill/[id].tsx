@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef } from 'react'
-import { Image, View } from 'react-native'
+import { View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { captureRef } from 'react-native-view-shot'
 import * as Sharing from 'expo-sharing'
@@ -12,7 +12,6 @@ import { BrandMark, Button, Card, Empty, Field, Food, Input, Perforation as Perf
 import { useUser } from '@/lib/session'
 import { useMoney } from '@/lib/money'
 import { useLayout } from '@/lib/hooks'
-const grain = require('../../../../assets/images/grain.png')
 
 export default function BillDetail() {
   const { id } = useLocalSearchParams<{ id: string }>()
@@ -103,7 +102,6 @@ function Receipt({ bill, notes, hole, width }: { bill: Tab; notes: Tab[]; hole: 
     <View>
       <Zigzag width={width} color={c.surface} />
       <View style={{ backgroundColor: c.surface, paddingHorizontal: 24, paddingVertical: 20, gap: 16 }}>
-        <Image source={grain} resizeMode="repeat" pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0.18, mixBlendMode: 'multiply' }} />
         <View style={{ height: 6, marginHorizontal: -24, marginTop: -20, marginBottom: 4, backgroundColor: c.accent }} />
         {bill.status === 'paid' ? <Stamp /> : null}
         <View style={{ alignItems: 'center', gap: 6 }}>

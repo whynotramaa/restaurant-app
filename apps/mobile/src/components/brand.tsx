@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Image, Text, View, useWindowDimensions } from 'react-native'
+import { Text, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated'
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
 import { useTheme } from '@/theme'
@@ -9,7 +9,6 @@ import { fonts, themes } from '@resto/tokens'
 const BRAND = '#0F3C65'
 const MILK = '#FFF2BA'
 const INK = themes.evening.canvas
-const grain = require('../../assets/images/grain.png')
 
 export function Bit({ size, color, hole }: { size: number; color: string; hole: string }) {
   return (
@@ -52,7 +51,6 @@ function Mark({ size }: { size: number }) {
   return (
     <View style={{ width: size, height: size, borderRadius: size * 0.225, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: BRAND, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="image" accessibilityLabel="Puzzles">
       <Bit size={size} color={MILK} hole={BRAND} />
-      <Image source={grain} resizeMode="repeat" style={{ position: 'absolute', top: 0, left: 0, width: size, height: size, opacity: 0.35, mixBlendMode: 'overlay' }} />
     </View>
   )
 }

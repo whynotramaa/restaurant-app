@@ -10,7 +10,7 @@ import { useFonts } from 'expo-font'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { ThemeProvider, useTheme } from '@/theme'
-import { Grain, Splash, ToastHost } from '@/components'
+import { Splash, ToastHost } from '@/components'
 import { useNotifications } from '@/lib/notify'
 
 function Notifier() {
@@ -59,7 +59,6 @@ function Shell() {
         <Stack.Screen name="user" options={{ animation: 'fade' }} />
       </Stack>
       <Notifier />
-      <Grain />
       <ToastHost />
       {splash ? <Splash onDone={hide} /> : null}
     </View>

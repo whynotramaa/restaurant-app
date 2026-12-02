@@ -2,7 +2,7 @@ import { Logo } from './brand'
 import { memo, useEffect, useMemo, useState, type ReactNode, createElement } from 'react'
 import { Image, View, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, Easing, cancelAnimation } from 'react-native-reanimated'
-import Svg, { Circle, Defs, LinearGradient, Polygon, Rect, Stop, SvgXml } from 'react-native-svg'
+import Svg, { Defs, LinearGradient, Polygon, Rect, Stop, SvgXml } from 'react-native-svg'
 import {
   ArrowDown, ArrowUp, Armchair, CalendarClock, Users, Receipt, Wallet, BrushCleaning, Inbox, CalendarCheck, DoorOpen, Ban, UserX, Hourglass, BellRing, CircleDot, Lock, Flag, MessageSquareWarning, MessageSquareReply, BadgeCheck, CircleX, CircleDashed, TriangleAlert, CircleCheck, Mail, ShieldOff, TimerOff, PenLine, Send, PackageCheck, ListChecks, CheckCheck, Flame, ChefHat, CirclePause, HandPlatter, Info, CircleAlert, GlassWater, type LucideIcon,
 } from '@/components/icons'
@@ -47,18 +47,8 @@ function Breathe({ color, on }: { color: string; on?: boolean }) {
   return <Animated.View style={[{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }, a]} />
 }
 
-function Throb({ on, children }: { on?: boolean; children: ReactNode }) {
-  const reduced = useReducedMotion()
-  const k = useSharedValue(1)
-  useEffect(() => {
-    if (on && !reduced) k.value = withRepeat(withTiming(1.18, { duration: 900, easing: Easing.bezier(...ease.io) }), -1, true)
-    else {
-      cancelAnimation(k)
-      k.value = 1
-    }
-  }, [on, reduced, k])
-  const a = useAnimatedStyle(() => ({ transform: [{ scale: k.value }] }))
-  return <Animated.View style={a}>{children}</Animated.View>
+function Throb({ children }: { on?: boolean; children: ReactNode }) {
+  return <>{children}</>
 }
 
 function Clip({ w, h, cut, fill, stroke }: { w: number; h: number; cut: number; fill: string; stroke?: string }) {
@@ -108,29 +98,12 @@ export function TableStatus({ state, live }: { state: string; live?: boolean }) 
   )
 }
 
-const grainImg = require('../../assets/images/grain.png')
-
-export function Glow({ col, w, h }: { col: string; w: number; h: number }) {
-  if (!w) return null
-  return (
-    <Svg width={w} height={h} style={{ position: 'absolute', top: 0, left: 0 }} pointerEvents="none">
-      <Circle cx={w} cy={0} r={Math.min(w, 260) * 0.5} fill={col} fillOpacity={0.16} />
-      <Circle cx={w} cy={0} r={Math.min(w, 260) * 0.5 + 22} fill="none" stroke={col} strokeOpacity={0.14} strokeWidth={2} />
-    </Svg>
-  )
-}
-
-export function Card({ title, sub, action, children, style, padded = true, onPress, icon, tone }: { title?: string; sub?: string; action?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean; onPress?: () => void; icon?: LucideIcon; tone?: string }) {
-  const { c, name } = useTheme()
-  const [box, setBox] = useState({ w: 0, h: 0 })
-  const col = tone ? ((c as Record<string, unknown>)[tone] as string) : undefined
+export function Card({ title, sub, action, children, style, padded = true, onPress }: { title?: string; sub?: string; action?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean; onPress?: () => void; icon?: LucideIcon; tone?: string }) {
+  const { c } = useTheme()
   const body = (
     <>
-      {col ? <Glow col={col} w={box.w} h={box.h} /> : null}
-      {col ? <Image source={grainImg} resizeMode="repeat" pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: name === 'evening' ? 0.45 : 0.3, mixBlendMode: 'overlay' }} /> : null}
       {(title || action) && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: padded ? 0 : space[6], paddingTop: padded ? 0 : space[6] }}>
-          {icon && tone ? <IconDisc icon={icon} token={tone} size={40} /> : null}
           <View style={{ flex: 1, gap: 2 }}>
             {title && <T v="cardTitle" accessibilityRole="header">{title}</T>}
             {sub && <T v="bodyS" c="ink-muted">{sub}</T>}
@@ -141,9 +114,8 @@ export function Card({ title, sub, action, children, style, padded = true, onPre
       {children}
     </>
   )
-  const s: StyleProp<ViewStyle> = [{ backgroundColor: col ? mix(col, c.surface, name === 'evening' ? 0.07 : 0.1) : c.surface, borderRadius: radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: col ? mix(col, c.line, 0.22) : c.line, padding: padded ? space[6] : 0, gap: 16, overflow: 'hidden' }, style]
-  const onLayout = col ? (e: { nativeEvent: { layout: { width: number; height: number } } }) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }) : undefined
-  return onPress ? <Press onPress={onPress} onLayout={onLayout} style={s}>{body}</Press> : <View onLayout={onLayout} style={s}>{body}</View>
+  const s: StyleProp<ViewStyle> = [{ backgroundColor: c.surface, borderRadius: radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: c.line, padding: padded ? space[6] : 0, gap: 16, overflow: 'hidden' }, style]
+  return onPress ? <Press onPress={onPress} style={s}>{body}</Press> : <View style={s}>{body}</View>
 }
 
 export function Delta({ value, vs }: { value: number; vs?: string }) {
@@ -163,11 +135,16 @@ export function Delta({ value, vs }: { value: number; vs?: string }) {
   )
 }
 
-export function Stat({ label, value, delta, vs, foot, icon, glyph, hue, style, tone }: { label: string; value: string; delta?: number; vs?: string; foot?: ReactNode; icon?: ReactNode; glyph?: LucideIcon; hue?: string; style?: StyleProp<ViewStyle>; tone?: ColorToken }) {
+function StatGlyph({ icon }: { icon: LucideIcon }) {
+  const { c } = useTheme()
+  return createElement(icon, { size: 18, color: c['ink-muted'], strokeWidth: 2 })
+}
+
+export function Stat({ label, value, delta, vs, foot, icon, glyph, style, tone }: { label: string; value: string; delta?: number; vs?: string; foot?: ReactNode; icon?: ReactNode; glyph?: LucideIcon; hue?: string; style?: StyleProp<ViewStyle>; tone?: ColorToken }) {
   return (
-    <Card tone={hue} style={[{ gap: 10, flex: 1, minWidth: 150 }, style]}>
+    <Card style={[{ gap: 10, flex: 1, minWidth: 150 }, style]}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        {glyph && hue ? <IconDisc icon={glyph} token={hue} size={34} /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>{icon}</View>}
+        {glyph ? <StatGlyph icon={glyph} /> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>{icon}</View>}
         {delta !== undefined && <Delta value={delta} />}
       </View>
       <T v="statLabel" c="ink-muted" numberOfLines={1}>{label}</T>
@@ -314,17 +291,6 @@ export function Banner({ tone = 'info', title, body, action }: { tone?: 'info' |
         <T v="bodyS" c="ink" style={{ fontSize: 15, lineHeight: 22 }}>{body}</T>
       </View>
       {action}
-    </View>
-  )
-}
-
-const grain = require('../../assets/images/grain.png')
-
-export function Grain() {
-  const { c } = useTheme()
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: c['grain-opacity'], mixBlendMode: 'overlay' }}>
-      <Image source={grain} resizeMode="repeat" style={{ width: '100%', height: '100%' }} />
     </View>
   )
 }

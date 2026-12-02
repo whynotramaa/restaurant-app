@@ -22,6 +22,10 @@ function Disc({ tone, children }: { tone?: string; children: ReactNode }) {
   return <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: col, alignItems: 'center', justifyContent: 'center' }}>{children}</View>
 }
 
+function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
+  return <>{format(useCountUp(value))}</>
+}
+
 function Pair({ children }: { children: ReactNode[] }) {
   return <View style={{ flexDirection: 'row', gap: 12 }}>{children}</View>
 }
@@ -37,7 +41,6 @@ export default function Dashboard() {
   const owner = isOwner(s)
   const d = dashboard(s, now)
   const { t, lastWeek, lastDay, openHours, avgBill, lastAvg, chart, prevChart, labels, sum30, sumPrev, nowH, live, guestsIn, pending, attention, shift, dueSoon, dueTotal, overdue, recvTotal, low, top } = d
-  const animated = useCountUp(t.sales)
   const pace = (v: number) => v * d.pace
   const buckets = [
     { label: 'Under 30 days', value: d.aging[0], color: c['pop-mint'] },
@@ -75,7 +78,7 @@ export default function Dashboard() {
             <IconDisc icon={Banknote} token="accent" size={34} />
             <T v="statLabel" c="ink-muted">Sales today</T>
           </View>
-          <T v="displayL" numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Sales today ${m(t.sales)}`}>{m(animated)}</T>
+          <T v="displayL" numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Sales today ${m(t.sales)}`}><CountUp value={t.sales} format={m} /></T>
           <View style={{ gap: 6 }}>
             {lastWeek ? <Delta value={pctChange(t.sales, pace(lastWeek.sales))} vs={`vs last ${lastDay} at this hour`} /> : null}
             <Delta value={pctChange(sum30, sumPrev)} vs="vs the 30 days before" />

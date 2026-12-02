@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { Image, View } from 'react-native'
+import { View } from 'react-native'
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated'
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -9,13 +9,12 @@ import { T } from '@/components'
 import { Bit } from '@/components/brand'
 import { haptic } from '@/lib/hooks'
 
-const grain = require('../../../assets/images/grain.png')
 
-type Skin = { bg: string; ink: string; soft: string; ring: string; grain: number }
+type Skin = { bg: string; ink: string; soft: string; ring: string }
 const SKINS: Record<string, Skin> = {
-  regular: { bg: '#0F3C65', ink: '#FFF2BA', soft: '#FFF2BAb3', ring: '#FFF2BA', grain: 0.35 },
-  gold: { bg: '#F4D06F', ink: '#0F2236', soft: '#0F2236a6', ring: '#0F3C65', grain: 0.4 },
-  black: { bg: '#171716', ink: '#F1F0EC', soft: '#FFF2BAcc', ring: '#FFF2BA', grain: 0.45 },
+  regular: { bg: '#0F3C65', ink: '#FFF2BA', soft: '#FFF2BAb3', ring: '#FFF2BA' },
+  gold: { bg: '#F4D06F', ink: '#0F2236', soft: '#0F2236a6', ring: '#0F3C65' },
+  black: { bg: '#171716', ink: '#F1F0EC', soft: '#FFF2BAcc', ring: '#FFF2BA' },
 }
 
 export type MemberCardProps = { name: string; handle?: string; points: number; tier: string; tierId: string; foot?: string; progress?: number; width: number; tilt?: boolean; sweep?: boolean; compact?: boolean; extra?: ReactNode }
@@ -68,7 +67,6 @@ export function MemberCard({ name, handle, points, tier, tierId, foot, progress,
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', right: width * 0.1, top: h * 0.12 }, glint]}>
           <Bit size={34} color={k.ring} hole={k.bg} />
         </Animated.View>
-        <Image source={grain} resizeMode="repeat" style={{ position: 'absolute', width, height: h, opacity: k.grain, mixBlendMode: 'overlay' }} />
         <View style={{ flex: 1, padding: compact ? 18 : 22, justifyContent: 'space-between' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <T v="body" color={k.ink} style={{ fontFamily: fonts.display, fontSize: compact ? 17 : 20, lineHeight: 22, letterSpacing: -0.8 }}>puzzles</T>
